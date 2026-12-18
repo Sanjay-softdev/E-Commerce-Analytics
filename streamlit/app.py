@@ -116,20 +116,37 @@ where_all_status, params_all_status = build_where_clause(
     include_canceled=True,
 )
 
-# --- Navigation Tabs matching the 6 PDF Sections + Statistical Insights ---
-tabs = st.tabs([
+# --- Pill Navigation matching the 6 PDF Sections ---
+NAV_SECTIONS = [
     "1. Business Overview",
     "2. Sales Analysis",
     "3. Customer Analysis",
     "4. Seller & Product Analysis",
     "5. Delivery Analysis",
     "6. Customer Experience & Insights",
-])
+]
+if "active_section" not in st.session_state:
+    st.session_state["active_section"] = NAV_SECTIONS[0]
+if "nav_pills" not in st.session_state:
+    st.session_state["nav_pills"] = st.session_state["active_section"]
+elif st.session_state["nav_pills"] is None:
+    st.session_state["nav_pills"] = st.session_state["active_section"]
+
+selected_section = st.pills(
+    "Dashboard Section",
+    options=NAV_SECTIONS,
+    key="nav_pills",
+    selection_mode="single",
+    label_visibility="collapsed",
+)
+st.session_state["active_section"] = selected_section or st.session_state["active_section"]
+active_section = st.session_state["active_section"]
+st.divider()
 
 # ==============================================================================
 # SECTION 1: BUSINESS OVERVIEW
 # ==============================================================================
-with tabs[0]:
+if active_section == NAV_SECTIONS[0]:
     st.subheader("1. Business Overview")
     kpi = run_query(overview_kpis_query(where_sql), params).iloc[0]
 
@@ -176,7 +193,7 @@ with tabs[0]:
 # ==============================================================================
 # SECTION 2: SALES ANALYSIS
 # ==============================================================================
-with tabs[1]:
+elif active_section == NAV_SECTIONS[1]:
     st.subheader("2. Sales Analysis")
 
     monthly_df = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
@@ -229,7 +246,7 @@ with tabs[1]:
 # ==============================================================================
 # SECTION 3: CUSTOMER ANALYSIS
 # ==============================================================================
-with tabs[2]:
+elif active_section == NAV_SECTIONS[2]:
     st.subheader("3. Customer Analysis")
 
     repeat_df = convert_currency_df(run_query(customer_repeat_summary_query(where_sql), params), ["total_revenue", "avg_customer_spending"], currency, brl_to_inr_rate)
@@ -283,7 +300,7 @@ with tabs[2]:
 # ==============================================================================
 # SECTION 4: SELLER & PRODUCT ANALYSIS
 # ==============================================================================
-with tabs[3]:
+elif active_section == NAV_SECTIONS[3]:
     st.subheader("4. Seller & Product Analysis")
 
     min_seller_orders = st.slider("Minimum Orders per Seller", min_value=1, max_value=100, value=20, step=5)
@@ -330,7 +347,7 @@ with tabs[3]:
 # ==============================================================================
 # SECTION 5: DELIVERY ANALYSIS
 # ==============================================================================
-with tabs[4]:
+elif active_section == NAV_SECTIONS[4]:
     st.subheader("5. Delivery Analysis")
 
     deliv_kpi = run_query(delivery_overview_query(where_sql), params).iloc[0]
@@ -387,7 +404,7 @@ with tabs[4]:
 # ==============================================================================
 # SECTION 6: CUSTOMER EXPERIENCE, STATISTICAL TESTS & BUSINESS INSIGHTS
 # ==============================================================================
-with tabs[5]:
+elif active_section == NAV_SECTIONS[5]:
     st.subheader("6. Customer Experience, Hypothesis Testing & Business Insights")
 
     rev_dist = run_query(review_distribution_query(where_sql), params)
