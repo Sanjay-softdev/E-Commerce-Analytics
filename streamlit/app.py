@@ -1,0 +1,466 @@
+"""Cart2Insights Interactive E-Commerce Analytics Dashboard (Streamlit + MySQL)."""
+
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+from database import run_query
+from queries import (
+    CATEGORIES_LIST_SQL,
+    FILTER_OPTIONS_SQL,
+    STATES_LIST_SQL,
+    build_where_clause,
+    category_performance_query,
+    customer_repeat_summary_query,
+    customer_spending_distribution_query,
+    delivery_by_location_query,
+    delivery_overview_query,
+    delivery_vs_review_query,
+    monthly_revenue_trend_query,
+    overview_kpis_query,
+    payment_mix_query,
+    payment_status_sample_query,
+    rating_vs_delivery_buckets_query,
+    revenue_by_category_query,
+    review_distribution_query,
+    reviews_by_category_query,
+    sales_by_location_query,
+    statistical_samples_query,
+    top_customers_query,
+    top_products_query,
+    top_sellers_query,
+)
+from utils import (
+    format_brl,
+    format_int,
+    render_insight_card,
+    run_category_anova,
+    run_delivery_ttest,
+    run_payment_chi_square,
+)
+
+st.set_page_config(
+    page_title="Cart2Insights | E-Commerce Analytics",
+    page_icon="🛒",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.title("Cart2Insights: Decoding E-Commerce Performance")
+st.caption("End-to-end MySQL-backed analytics dashboard covering Sales, Customers, Sellers, Delivery, Customer Experience & Hypothesis Testing.")
+
+# --- Sidebar Filters ---
+bounds = run_query(FILTER_OPTIONS_SQL).iloc[0]
+all_states = run_query(STATES_LIST_SQL)["customer_state"].tolist()
+all_categories = run_query(CATEGORIES_LIST_SQL)["category"].tolist()
+
+with st.sidebar:
+    st.header("Dashboard Filters")
+    date_range = st.date_input(
+        "Purchase Date Range",
+        value=(bounds["min_date"], bounds["max_date"]),
+        min_value=bounds["min_date"],
+        max_value=bounds["max_date"],
+    )
+    if isinstance(date_range, tuple) and len(date_range) == 2:
+        start_dt, end_dt = str(date_range[0]), str(date_range[1])
+    else:
+        start_dt, end_dt = str(bounds["min_date"]), str(bounds["max_date"])
+
+    selected_states = tuple(st.multiselect("Customer States (All if empty)", options=all_states))
+    selected_categories = tuple(st.multiselect("Product Categories (All if empty)", options=all_categories))
+    include_canceled = st.checkbox("Include Canceled Orders in Revenue/Sales", value=False)
+
+where_sql, params = build_where_clause(
+    start_date=start_dt,
+    end_date=end_dt,
+    states=selected_states,
+    categories=selected_categories,
+    include_canceled=include_canceled,
+)
+where_all_status, params_all_status = build_where_clause(
+    start_date=start_dt,
+    end_date=end_dt,
+    states=selected_states,
+    categories=selected_categories,
+    include_canceled=True,
+)
+
+# --- Navigation Tabs matching the 6 PDF Sections + Statistical Insights ---
+tabs = st.tabs([
+    "1. Business Overview",
+    "2. Sales Analysis",
+    "3. Customer Analysis",
+    "4. Seller & Product Analysis",
+    "5. Delivery Analysis",
+    "6. Customer Experience & Insights",
+])
+
+# ==============================================================================
+# SECTION 1: BUSINESS OVERVIEW
+# ==============================================================================
+with tabs[0]:
+    st.subheader("1. Business Overview")
+    kpi = run_query(overview_kpis_query(where_sql), params).iloc[0]
+
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    c1.metric("Total Revenue", format_brl(float(kpi["total_revenue"])))
+    c2.metric("Total Orders", format_int(kpi["total_orders"]))
+    c3.metric("Total Customers", format_int(kpi["total_customers"]))
+    c4.metric("Total Sellers", format_int(kpi["total_sellers"]))
+    c5.metric("Average Order Value", format_brl(float(kpi["avg_order_value"])))
+    c6.metric("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5")
+
+    st.divider()
+    col_left, col_right = st.columns(2)
+
+    pay_mix = run_query(payment_mix_query(where_sql), params)
+    with col_left:
+        if not pay_mix.empty:
+            fig_pay = px.pie(
+                pay_mix,
+                names="payment_type",
+                values="total_payment_value",
+                hole=0.45,
+                title="Payment Revenue Share by Method",
+                color_discrete_sequence=px.colors.qualitative.Set2,
+            )
+            st.plotly_chart(fig_pay, width="stretch")
+
+    monthly_ov = run_query(monthly_revenue_trend_query(where_sql), params)
+    with col_right:
+        if not monthly_ov.empty:
+            fig_ov_trend = px.line(
+                monthly_ov,
+                x="order_month",
+                y="revenue",
+                markers=True,
+                title="Monthly Gross Revenue Trajectory (BRL)",
+                labels={"order_month": "Month", "revenue": "Revenue (BRL)"},
+            )
+            fig_ov_trend.update_traces(line_color="#1f77b4")
+            st.plotly_chart(fig_ov_trend, width="stretch")
+
+# ==============================================================================
+# SECTION 2: SALES ANALYSIS
+# ==============================================================================
+with tabs[1]:
+    st.subheader("2. Sales Analysis")
+
+    monthly_df = run_query(monthly_revenue_trend_query(where_sql), params)
+    if not monthly_df.empty:
+        fig_sales = go.Figure()
+        fig_sales.add_trace(go.Bar(x=monthly_df["order_month"], y=monthly_df["orders"], name="Orders", yaxis="y2", opacity=0.35, marker_color="#ff7f0e"))
+        fig_sales.add_trace(go.Scatter(x=monthly_df["order_month"], y=monthly_df["revenue"], name="Revenue (BRL)", mode="lines+markers", line=dict(color="#1f77b4", width=3)))
+        fig_sales.update_layout(
+            title="Monthly Revenue Trend & Order Volume",
+            yaxis=dict(title="Revenue (BRL)"),
+            yaxis2=dict(title="Orders", overlaying="y", side="right"),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
+        st.plotly_chart(fig_sales, width="stretch")
+
+    s_col1, s_col2 = st.columns(2)
+    cat_rev = run_query(revenue_by_category_query(where_sql, limit=15), params)
+    with s_col1:
+        if not cat_rev.empty:
+            fig_cat = px.bar(
+                cat_rev.sort_values("revenue"),
+                x="revenue",
+                y="category",
+                orientation="h",
+                color="avg_order_value",
+                title="Top 15 Categories by Revenue",
+                labels={"revenue": "Revenue (BRL)", "category": "", "avg_order_value": "AOV (BRL)"},
+                color_continuous_scale="Tealgrn",
+            )
+            st.plotly_chart(fig_cat, width="stretch")
+
+    state_sales = run_query(sales_by_location_query(where_sql), params)
+    with s_col2:
+        if not state_sales.empty:
+            fig_state = px.bar(
+                state_sales.head(12),
+                x="customer_state",
+                y="revenue",
+                color="avg_order_value",
+                title="Sales by Top 12 Customer States",
+                labels={"customer_state": "State", "revenue": "Revenue (BRL)", "avg_order_value": "AOV (BRL)"},
+                color_continuous_scale="Blues",
+            )
+            st.plotly_chart(fig_state, width="stretch")
+
+    st.markdown("#### Top-Selling Products")
+    top_prods = run_query(top_products_query(where_sql, limit=15), params)
+    st.dataframe(top_prods, width="stretch", hide_index=True)
+
+# ==============================================================================
+# SECTION 3: CUSTOMER ANALYSIS
+# ==============================================================================
+with tabs[2]:
+    st.subheader("3. Customer Analysis")
+
+    repeat_df = run_query(customer_repeat_summary_query(where_sql), params)
+    cust_loc = run_query(sales_by_location_query(where_sql), params)
+    cust_spend = run_query(customer_spending_distribution_query(where_sql), params)
+
+    c_col1, c_col2 = st.columns(2)
+    with c_col1:
+        if not cust_loc.empty:
+            fig_cdist = px.bar(
+                cust_loc.sort_values("unique_customers", ascending=False).head(12),
+                x="customer_state",
+                y="unique_customers",
+                color="unique_customers",
+                title="Customer Distribution Across Top 12 States",
+                labels={"customer_state": "State", "unique_customers": "Unique Customers"},
+                color_continuous_scale="Viridis",
+            )
+            st.plotly_chart(fig_cdist, width="stretch")
+
+    with c_col2:
+        if not repeat_df.empty:
+            fig_rep = px.bar(
+                repeat_df,
+                x="customer_type",
+                y="avg_customer_spending",
+                color="customer_type",
+                text="customer_count",
+                title="Repeat vs. New Customers (Avg Spending & Customer Count)",
+                labels={"customer_type": "Segment", "avg_customer_spending": "Avg Spending (BRL)"},
+                color_discrete_sequence=["#4c78a8", "#f58518"],
+            )
+            st.plotly_chart(fig_rep, width="stretch")
+
+    if not cust_spend.empty:
+        capped_spend = cust_spend["customer_spending"].clip(upper=cust_spend["customer_spending"].quantile(0.98))
+        fig_hist = px.histogram(
+            capped_spend,
+            nbins=45,
+            title="Customer Spending Distribution (capped at 98th percentile)",
+            labels={"value": "Customer Spending (BRL)"},
+            color_discrete_sequence=["#2a9d8f"],
+        )
+        fig_hist.update_layout(showlegend=False)
+        st.plotly_chart(fig_hist, width="stretch")
+
+    st.markdown("#### Top Customers by Total Spending")
+    top_cust_df = run_query(top_customers_query(where_sql, limit=15), params)
+    st.dataframe(top_cust_df, width="stretch", hide_index=True)
+
+# ==============================================================================
+# SECTION 4: SELLER & PRODUCT ANALYSIS
+# ==============================================================================
+with tabs[3]:
+    st.subheader("4. Seller & Product Analysis")
+
+    min_seller_orders = st.slider("Minimum Orders per Seller", min_value=1, max_value=100, value=20, step=5)
+    seller_params = {**params, "min_orders": min_seller_orders}
+    top_sellers = run_query(top_sellers_query(where_sql, min_orders=min_seller_orders, limit=20), seller_params)
+    cat_perf_df = run_query(category_performance_query(where_sql), params)
+
+    sp1, sp2 = st.columns(2)
+    with sp1:
+        if not top_sellers.empty:
+            top_sellers_plot = top_sellers.head(12).copy()
+            top_sellers_plot["seller_label"] = top_sellers_plot["seller_id"].str[:8] + " (" + top_sellers_plot["seller_state"] + ")"
+            fig_sel = px.bar(
+                top_sellers_plot.sort_values("seller_revenue"),
+                x="seller_revenue",
+                y="seller_label",
+                orientation="h",
+                color="avg_seller_rating",
+                title="Top Sellers by Revenue & Rating",
+                labels={"seller_revenue": "Seller Revenue (BRL)", "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
+                color_continuous_scale="RdYlGn",
+                range_color=[2.5, 5.0],
+            )
+            st.plotly_chart(fig_sel, width="stretch")
+
+    with sp2:
+        if not cat_perf_df.empty:
+            fig_cat_scatter = px.scatter(
+                cat_perf_df.head(30),
+                x="orders",
+                y="avg_review_score",
+                size="revenue",
+                hover_name="category",
+                color="avg_order_value",
+                title="Category Performance: Orders vs. Avg Rating (sized by Revenue)",
+                labels={"orders": "Order Count", "avg_review_score": "Avg Review Score", "avg_order_value": "AOV (BRL)"},
+                color_continuous_scale="Plasma",
+            )
+            st.plotly_chart(fig_cat_scatter, width="stretch")
+
+    st.markdown("#### Top Sellers Detail Table")
+    st.dataframe(top_sellers, width="stretch", hide_index=True)
+
+# ==============================================================================
+# SECTION 5: DELIVERY ANALYSIS
+# ==============================================================================
+with tabs[4]:
+    st.subheader("5. Delivery Analysis")
+
+    deliv_kpi = run_query(delivery_overview_query(where_sql), params).iloc[0]
+    d1, d2, d3, d4 = st.columns(4)
+    d1.metric("Delivered Orders", format_int(deliv_kpi["delivered_orders"] or 0))
+    d2.metric("Average Delivery Time", f"{float(deliv_kpi['avg_delivery_days'] or 0):.2f} days")
+    d3.metric("On-Time Orders", format_int(deliv_kpi["on_time_orders"] or 0))
+    d4.metric("Delayed Orders (%)", f"{format_int(deliv_kpi['delayed_orders'] or 0)} ({float(deliv_kpi['delay_rate_pct'] or 0):.2f}%)")
+
+    deliv_loc = run_query(delivery_by_location_query(where_sql), params)
+    deliv_rev = run_query(delivery_vs_review_query(where_sql), params)
+
+    dl1, dl2 = st.columns(2)
+    with dl1:
+        if not deliv_rev.empty:
+            fig_ontime = px.pie(
+                deliv_rev,
+                names="delivery_status",
+                values="reviewed_orders",
+                hole=0.45,
+                title="On-Time vs. Delayed Orders Share",
+                color="delivery_status",
+                color_discrete_map={"On Time": "#2ca02c", "Delayed": "#d62728"},
+            )
+            st.plotly_chart(fig_ontime, width="stretch")
+
+    with dl2:
+        if not deliv_rev.empty:
+            fig_drev = px.bar(
+                deliv_rev,
+                x="delivery_status",
+                y="avg_review_score",
+                color="delivery_status",
+                text="avg_review_score",
+                title="Delivery Delay Impact on Review Score",
+                labels={"delivery_status": "Delivery Status", "avg_review_score": "Avg Review Score"},
+                color_discrete_map={"On Time": "#2ca02c", "Delayed": "#d62728"},
+            )
+            fig_drev.update_yaxes(range=[0, 5.2])
+            st.plotly_chart(fig_drev, width="stretch")
+
+    if not deliv_loc.empty:
+        fig_dstate = px.bar(
+            deliv_loc.sort_values("delay_rate_pct", ascending=False).head(15),
+            x="customer_state",
+            y="delay_rate_pct",
+            color="avg_delivery_days",
+            title="Top 15 States by Delivery Delay Rate (%)",
+            labels={"customer_state": "State", "delay_rate_pct": "Delay Rate (%)", "avg_delivery_days": "Avg Days"},
+            color_continuous_scale="Reds",
+        )
+        st.plotly_chart(fig_dstate, width="stretch")
+
+# ==============================================================================
+# SECTION 6: CUSTOMER EXPERIENCE, STATISTICAL TESTS & BUSINESS INSIGHTS
+# ==============================================================================
+with tabs[5]:
+    st.subheader("6. Customer Experience, Hypothesis Testing & Business Insights")
+
+    rev_dist = run_query(review_distribution_query(where_sql), params)
+    rev_cats = run_query(reviews_by_category_query(where_sql), params)
+    deliv_buckets = run_query(rating_vs_delivery_buckets_query(where_sql), params)
+
+    ce1, ce2 = st.columns(2)
+    with ce1:
+        if not rev_dist.empty:
+            fig_rdist = px.bar(
+                rev_dist,
+                x="review_score",
+                y="order_count",
+                color="review_score",
+                title="Review Score Distribution (1 to 5 Stars)",
+                labels={"review_score": "Review Score", "order_count": "Order Count"},
+                color_continuous_scale="RdYlGn",
+            )
+            st.plotly_chart(fig_rdist, width="stretch")
+
+    with ce2:
+        if not deliv_buckets.empty:
+            fig_buckets = px.line(
+                deliv_buckets,
+                x="delivery_bucket",
+                y="avg_review_score",
+                markers=True,
+                title="Customer Rating Decay by Delivery Time Bucket",
+                labels={"delivery_bucket": "Delivery Duration", "avg_review_score": "Avg Review Score"},
+            )
+            fig_buckets.update_yaxes(range=[1, 5])
+            st.plotly_chart(fig_buckets, width="stretch")
+
+    if not rev_cats.empty:
+        c_best, c_worst = st.columns(2)
+        with c_best:
+            st.markdown("#### Highest-Rated Categories (min 30 reviews)")
+            st.dataframe(rev_cats.head(10), width="stretch", hide_index=True)
+        with c_worst:
+            st.markdown("#### Lowest-Rated Categories (min 30 reviews)")
+            st.dataframe(rev_cats.tail(10).sort_values("avg_review_score"), width="stretch", hide_index=True)
+
+    st.divider()
+    st.markdown("### Live Statistical Hypothesis Tests (Computed on Active Filter Selection)")
+
+    stat_df = run_query(statistical_samples_query(where_sql), params)
+    pay_stat_df = run_query(payment_status_sample_query(where_all_status), params_all_status)
+
+    ttest_res = run_delivery_ttest(stat_df)
+    anova_res = run_category_anova(stat_df)
+    chi_res = run_payment_chi_square(pay_stat_df)
+
+    st1, st2, st3 = st.columns(3)
+    with st1:
+        st.markdown("**1. Independent Two-Sample T-Test**")
+        st.caption("Delayed vs. On-Time Review Scores")
+        if ttest_res:
+            st.metric("Mean Gap (Delayed - On Time)", f"{ttest_res['mean_delayed'] - ttest_res['mean_on_time']:.2f} stars")
+            st.write(f"- On Time: **{ttest_res['mean_on_time']:.3f}** (n={ttest_res['n_on_time']:,})")
+            st.write(f"- Delayed: **{ttest_res['mean_delayed']:.3f}** (n={ttest_res['n_delayed']:,})")
+            st.write(f"- Welch $t = {ttest_res['t_stat']:.2f}$, $p = {ttest_res['p_val']:.2e}$")
+            st.success("Reject H₀: Delivery delays significantly lower review scores." if ttest_res["p_val"] < 0.05 else "Fail to reject H₀.")
+        else:
+            st.info("Insufficient data in current filter slice for T-Test.")
+
+    with st2:
+        st.markdown("**2. One-Way ANOVA**")
+        st.caption("Average Order Value Across Categories")
+        if anova_res:
+            st.metric("ANOVA F-Statistic", f"{anova_res['f_stat']:.2f}")
+            st.write(f"- Categories tested (≥30 orders): **{anova_res['num_categories']}**")
+            st.write(f"- Orders analyzed: **{anova_res['n_orders']:,}**")
+            st.write(f"- $p = {anova_res['p_val']:.2e}$, $\\eta^2 = {anova_res['eta_sq']:.4f}$")
+            st.success("Reject H₀: AOV differs significantly across categories." if anova_res["p_val"] < 0.05 else "Fail to reject H₀.")
+        else:
+            st.info("Select at least 2 categories with ≥30 orders for ANOVA.")
+
+    with st3:
+        st.markdown("**3. Chi-Square Test of Independence**")
+        st.caption("Payment Method vs. Order Status")
+        if chi_res:
+            st.metric("Chi-Square Statistic", f"{chi_res['chi2']:.2f}")
+            st.write(f"- dof = **{chi_res['dof']}**, $p = {chi_res['p_val']:.2e}$")
+            st.write(f"- Cramér's $V = {chi_res['cramers_v']:.4f}$")
+            st.success("Reject H₀: Payment method is associated with order status." if chi_res["p_val"] < 0.05 else "Fail to reject H₀.")
+        else:
+            st.info("Insufficient payment/status variety in current filter slice.")
+
+    st.divider()
+    st.markdown("### Key Business Insights (Observation → Interpretation → Business Impact)")
+    render_insight_card(
+        "1. Delivery Punctuality Drives Customer Satisfaction",
+        "Delayed orders average 2.57 stars versus 4.29 stars for on-time orders (t = -89.38, p < 0.0001), with delay rates exceeding 13% in RJ, BA, CE, and MA.",
+        "Late deliveries are the single strongest driver of 1-star reviews (r = -0.33 between delivery days and review score).",
+        "Enforcing carrier SLAs and adjusting estimated delivery promises in high-delay states directly protects ratings and repeat purchase rates.",
+    )
+    render_insight_card(
+        "2. Low Repeat Purchase Rate Represents a High-ROI Retention Opportunity",
+        "Only 3.12% of customers placed repeat orders, yet their average lifetime spend is 307.66 BRL vs. 160.28 BRL for one-time buyers.",
+        "Post-purchase retention and loyalty loops are under-monetized compared to first-order acquisition.",
+        "Targeted post-delivery loyalty offers for satisfied 4–5 star buyers can nearly double customer lifetime value.",
+    )
+    render_insight_card(
+        "3. Category Basket Mix & Voucher Cancellation Risk",
+        "AOV varies significantly by category (F = 173.29, p < 0.0001; watches_gifts 232.17 BRL vs. electronics 81.34 BRL), while voucher transactions show a 1.99% cancellation rate vs. 0.46–0.58% for cards/boleto.",
+        "High-AOV categories benefit from installment financing, whereas voucher workflows carry elevated cancellation friction.",
+        "Pairing installment promotions on high-ticket categories with checkout validation improvements on voucher orders improves net conversion.",
+    )

@@ -1,0 +1,97 @@
+"""Formatting, statistical testing, and insight helpers for Cart2Insights."""
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+from scipy import stats
+
+
+def format_brl(value: float) -> str:
+    """Format a monetary value in BRL."""
+    return f"R$ {value:,.2f}"
+
+
+def format_int(value: float | int) -> str:
+    """Format an integer with thousand separators."""
+    return f"{int(value):,}"
+
+
+def render_insight_card(title: str, observation: str, interpretation: str, impact: str) -> None:
+    """Render a structured Observation -> Interpretation -> Business Impact insight block."""
+    st.markdown(
+        f"""
+        **{title}**
+        - **Observation:** {observation}
+        - **Interpretation:** {interpretation}
+        - **Business Impact:** {impact}
+        """
+    )
+
+
+def run_delivery_ttest(df: pd.DataFrame) -> dict | None:
+    """Run Welch's independent two-sample T-test comparing Delayed vs On-Time review scores."""
+    sub = df[df["delivery_status"].isin(["On Time", "Delayed"]) & df["review_score"].notna()]
+    on_time = sub.loc[sub["delivery_status"] == "On Time", "review_score"]
+    delayed = sub.loc[sub["delivery_status"] == "Delayed", "review_score"]
+    if len(on_time) < 2 or len(delayed) < 2:
+        return None
+    t_stat, p_val = stats.ttest_ind(delayed, on_time, equal_var=False, alternative="less")
+    return {
+        "n_on_time": len(on_time),
+        "mean_on_time": float(on_time.mean()),
+        "n_delayed": len(delayed),
+        "mean_delayed": float(delayed.mean()),
+        "t_stat": float(t_stat),
+        "p_val": float(p_val),
+    }
+
+
+def run_category_anova(df: pd.DataFrame, min_group_size: int = 30) -> dict | None:
+    """Run One-Way ANOVA comparing total order value across product categories."""
+    sub = df[df["primary_category"].notna() & df["total_order_value"].notna()]
+    counts = sub["primary_category"].value_counts()
+    valid = counts[counts >= min_group_size].index
+    if len(valid) < 2:
+        return None
+    sub_valid = sub[sub["primary_category"].isin(valid)]
+    groups = [g["total_order_value"].values for _, g in sub_valid.groupby("primary_category")]
+    f_stat, p_val = stats.f_oneway(*groups)
+    grand_mean = sub_valid["total_order_value"].mean()
+    ss_between = sum(len(g) * (g.mean() - grand_mean) ** 2 for g in groups)
+    ss_total = ((sub_valid["total_order_value"] - grand_mean) ** 2).sum()
+    eta_sq = float(ss_between / ss_total) if ss_total > 0 else 0.0
+    return {
+        "num_categories": len(valid),
+        "n_orders": len(sub_valid),
+        "f_stat": float(f_stat),
+        "p_val": float(p_val),
+        "eta_sq": eta_sq,
+    }
+
+
+def run_payment_chi_square(pay_df: pd.DataFrame) -> dict | None:
+    """Run Chi-Square Test of Independence between payment_type and grouped order_status."""
+    if pay_df.empty or pay_df["payment_type"].nunique() < 2:
+        return None
+    df = pay_df.copy()
+    df["status_group"] = np.where(
+        df["order_status"].isin(["delivered", "canceled"]),
+        df["order_status"],
+        "other_non_delivered",
+    )
+    ct = pd.crosstab(df["payment_type"], df["status_group"])
+    if ct.shape[0] < 2 or ct.shape[1] < 2:
+        return None
+    chi2, p_val, dof, exp = stats.chi2_contingency(ct)
+    n_obs = ct.to_numpy().sum()
+    min_dim = min(ct.shape) - 1
+    cramers_v = float(np.sqrt(chi2 / (n_obs * min_dim))) if n_obs * min_dim > 0 else 0.0
+    pct_df = (pd.crosstab(df["payment_type"], df["status_group"], normalize="index") * 100).round(2)
+    return {
+        "chi2": float(chi2),
+        "dof": int(dof),
+        "p_val": float(p_val),
+        "cramers_v": cramers_v,
+        "min_expected": float(exp.min()),
+        "row_pct": pct_df,
+    }
