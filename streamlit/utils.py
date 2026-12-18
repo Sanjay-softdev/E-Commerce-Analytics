@@ -1,5 +1,6 @@
 """Formatting, statistical testing, and insight helpers for Cart2Insights."""
 
+import html
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -43,6 +44,56 @@ def convert_currency_df(
 def format_int(value: float | int) -> str:
     """Format an integer with thousand separators."""
     return f"{int(value):,}"
+
+
+def render_kpi_card(
+    label: str,
+    value: str,
+    icon: str,
+    badge_bg: str,
+) -> None:
+    """Render an elevated KPI card with a soft-tinted icon badge, label, and bold value."""
+    safe_label = html.escape(label)
+    safe_value = html.escape(value)
+    st.markdown(
+        f"""
+        <div style="
+            background: #ffffff;
+            border: 1px solid #e6e8ec;
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            margin-bottom: 12px;
+        ">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                <span style="
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 10px;
+                    background: {badge_bg};
+                    font-size: 19px;
+                    line-height: 1;
+                ">{icon}</span>
+                <span style="
+                    color: #5b6270;
+                    font-size: 0.95rem;
+                    font-weight: 500;
+                ">{safe_label}</span>
+            </div>
+            <div style="
+                color: #1f2937;
+                font-size: 1.85rem;
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+            ">{safe_value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_insight_card(title: str, observation: str, interpretation: str, impact: str) -> None:

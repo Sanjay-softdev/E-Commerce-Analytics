@@ -37,13 +37,14 @@ from utils import (
     format_currency,
     format_int,
     render_insight_card,
+    render_kpi_card,
     run_category_anova,
     run_delivery_ttest,
     run_payment_chi_square,
 )
 
 st.set_page_config(
-    page_title="Cart2Insights | E-Commerce Analytics",
+    page_title="CartPulse | E-Commerce Analytics",
     page_icon="🛒",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -54,7 +55,7 @@ if "currency" not in st.session_state:
 
 header_col, btn_col = st.columns([4, 1.3], vertical_alignment="center")
 with header_col:
-    st.title("Cart2Insights: Decoding E-Commerce Performance")
+    st.title("CartPulse: E-Commerce Analytics")
 with btn_col:
     btn_label = "Convert to INR (₹)" if st.session_state["currency"] == "BRL" else "Switch to BRL (R$)"
     if st.button(btn_label, type="primary", width="stretch"):
@@ -151,14 +152,20 @@ if active_section == NAV_SECTIONS[0]:
     kpi = run_query(overview_kpis_query(where_sql), params).iloc[0]
 
     row1 = st.columns(3)
-    row1[0].metric("Total Revenue", format_currency(float(kpi["total_revenue"]), currency, brl_to_inr_rate))
-    row1[1].metric("Total Orders", format_int(kpi["total_orders"]))
-    row1[2].metric("Total Customers", format_int(kpi["total_customers"]))
+    with row1[0]:
+        render_kpi_card("Total Revenue", format_currency(float(kpi["total_revenue"]), currency, brl_to_inr_rate), "💰", "#fde8ea")
+    with row1[1]:
+        render_kpi_card("Total Orders", format_int(kpi["total_orders"]), "🧾", "#e8f1fd")
+    with row1[2]:
+        render_kpi_card("Total Customers", format_int(kpi["total_customers"]), "👥", "#e6f5ec")
 
     row2 = st.columns(3)
-    row2[0].metric("Average Order Value", format_currency(float(kpi["avg_order_value"]), currency, brl_to_inr_rate))
-    row2[1].metric("Total Sellers", format_int(kpi["total_sellers"]))
-    row2[2].metric("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5")
+    with row2[0]:
+        render_kpi_card("Average Order Value", format_currency(float(kpi["avg_order_value"]), currency, brl_to_inr_rate), "🏷️", "#fef5db")
+    with row2[1]:
+        render_kpi_card("Total Sellers", format_int(kpi["total_sellers"]), "🏪", "#efeafe")
+    with row2[2]:
+        render_kpi_card("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5", "⭐", "#ffedd8")
 
     st.divider()
     col_left, col_right = st.columns(2)
@@ -352,10 +359,14 @@ elif active_section == NAV_SECTIONS[4]:
 
     deliv_kpi = run_query(delivery_overview_query(where_sql), params).iloc[0]
     d1, d2, d3, d4 = st.columns(4)
-    d1.metric("Delivered Orders", format_int(deliv_kpi["delivered_orders"] or 0))
-    d2.metric("Average Delivery Time", f"{float(deliv_kpi['avg_delivery_days'] or 0):.2f} days")
-    d3.metric("On-Time Orders", format_int(deliv_kpi["on_time_orders"] or 0))
-    d4.metric("Delayed Orders (%)", f"{format_int(deliv_kpi['delayed_orders'] or 0)} ({float(deliv_kpi['delay_rate_pct'] or 0):.2f}%)")
+    with d1:
+        render_kpi_card("Delivered Orders", format_int(deliv_kpi["delivered_orders"] or 0), "📦", "#e8f1fd")
+    with d2:
+        render_kpi_card("Average Delivery Time", f"{float(deliv_kpi['avg_delivery_days'] or 0):.2f} days", "🚚", "#fef5db")
+    with d3:
+        render_kpi_card("On-Time Orders", format_int(deliv_kpi["on_time_orders"] or 0), "✅", "#e6f5ec")
+    with d4:
+        render_kpi_card("Delayed Orders (%)", f"{format_int(deliv_kpi['delayed_orders'] or 0)} ({float(deliv_kpi['delay_rate_pct'] or 0):.2f}%)", "⏱️", "#fde8ea")
 
     deliv_loc = run_query(delivery_by_location_query(where_sql), params)
     deliv_rev = run_query(delivery_vs_review_query(where_sql), params)
