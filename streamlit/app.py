@@ -49,55 +49,94 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+if "currency" not in st.session_state:
+    st.session_state["currency"] = "BRL"
+just_toggled = st.session_state.pop("just_toggled_currency", False)
+
+slide_right_anim = "animation: slideCircleRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;" if just_toggled else ""
+slide_left_anim = "animation: slideCircleLeft 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;" if just_toggled else ""
+text_to_left_anim = "animation: shiftTextLeft 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;" if just_toggled else ""
+text_to_right_anim = "animation: shiftTextRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;" if just_toggled else ""
+
 st.markdown(
-    """
+    f"""
     <style>
-        .block-container {
+        .block-container {{
             padding-top: 3.25rem;
             padding-bottom: 1.5rem;
-        }
-        .st-key-currency_toggle {
+        }}
+        .st-key-currency_toggle {{
             display: flex;
             justify-content: flex-end;
-        }
-        .st-key-currency_toggle button {
+        }}
+        @keyframes slideCircleRight {{
+            0%   {{ transform: translateX(0) scale(1); background-color: #b83e48; }}
+            50%  {{ transform: translateX(68px) scale(1.08); }}
+            100% {{ transform: translateX(136px) scale(1); background-color: #0b63d1; }}
+        }}
+        @keyframes slideCircleLeft {{
+            0%   {{ transform: translateX(136px) scale(1); background-color: #0b63d1; }}
+            50%  {{ transform: translateX(68px) scale(1.08); }}
+            100% {{ transform: translateX(0) scale(1); background-color: #b83e48; }}
+        }}
+        @keyframes shiftTextLeft {{
+            0%   {{ transform: translateX(22px); opacity: 0.5; }}
+            100% {{ transform: translateX(0); opacity: 1; }}
+        }}
+        @keyframes shiftTextRight {{
+            0%   {{ transform: translateX(-22px); opacity: 0.5; }}
+            100% {{ transform: translateX(0); opacity: 1; }}
+        }}
+        .st-key-currency_toggle button {{
             position: relative;
             background-color: #26201e !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 999px !important;
-            padding: 6px 20px 6px 6px !important;
+            padding: 0 !important;
+            width: 184px !important;
+            min-width: 184px !important;
             height: 48px !important;
             min-height: 48px !important;
-            width: auto !important;
             display: inline-flex !important;
             align-items: center !important;
-            gap: 12px !important;
+            justify-content: center !important;
             white-space: nowrap !important;
+            overflow: hidden !important;
             box-shadow: 0 4px 12px rgba(38, 32, 30, 0.18);
             cursor: pointer;
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                        box-shadow 0.28s ease,
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.25s ease,
                         background-color 0.25s ease !important;
-        }
-        .st-key-currency_toggle button:hover {
+        }}
+        .st-key-currency_toggle button:hover {{
             background-color: #322a27 !important;
             transform: translateY(-2px);
             box-shadow: 0 8px 18px rgba(184, 62, 72, 0.28);
-        }
-        .st-key-currency_toggle button:active {
+        }}
+        .st-key-currency_toggle button:active {{
             transform: scale(0.96);
-            box-shadow: 0 2px 6px rgba(38, 32, 30, 0.2);
-        }
+        }}
         .st-key-currency_toggle button > div,
-        .st-key-currency_toggle button p {
+        .st-key-currency_toggle button p {{
             color: #ffffff !important;
             font-weight: 700 !important;
-            font-size: 15px !important;
+            font-size: 14.5px !important;
             margin: 0 !important;
             line-height: 1 !important;
-        }
-        .st-key-currency_toggle button::before {
+        }}
+        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"] > div {{
+            padding: 0 16px 0 48px !important;
+            {text_to_right_anim}
+        }}
+        .st-key-currency_toggle button[data-testid="stBaseButton-primary"] > div {{
+            padding: 0 48px 0 16px !important;
+            {text_to_left_anim}
+        }}
+        .st-key-currency_toggle button::before {{
+            position: absolute;
+            top: 6px;
+            left: 6px;
             width: 36px;
             height: 36px;
             border-radius: 50%;
@@ -105,39 +144,37 @@ st.markdown(
             align-items: center;
             justify-content: center;
             font-weight: 700;
-            flex-shrink: 0;
-            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+            z-index: 2;
+            transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
                         background-color 0.25s ease;
-        }
-        .st-key-currency_toggle button:hover::before {
-            transform: scale(1.1) rotate(-8deg);
-        }
-        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"]::before {
+        }}
+        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"]::before {{
             content: "₹";
             background-color: #b83e48;
             color: #ffffff;
             font-size: 18px;
-        }
-        .st-key-currency_toggle button[data-testid="stBaseButton-primary"]::before {
+            transform: translateX(0);
+            {slide_left_anim}
+        }}
+        .st-key-currency_toggle button[data-testid="stBaseButton-primary"]::before {{
             content: "R$";
             background-color: #0b63d1;
             color: #ffffff;
             font-size: 14px;
-        }
+            transform: translateX(136px);
+            {slide_right_anim}
+        }}
     </style>
     """,
     unsafe_allow_html=True,
 )
-
-if "currency" not in st.session_state:
-    st.session_state["currency"] = "BRL"
 
 # --- Load Filter Bounds & Options ---
 bounds = run_query(FILTER_OPTIONS_SQL).iloc[0]
 all_states = run_query(STATES_LIST_SQL)["customer_state"].tolist()
 all_categories = run_query(CATEGORIES_LIST_SQL)["category"].tolist()
 
-header_col, filter_col, btn_col = st.columns([3.6, 0.85, 1.25], vertical_alignment="center")
+header_col, filter_col, btn_col = st.columns([3.5, 0.85, 1.4], vertical_alignment="center")
 with header_col:
     st.title("CartPulse: E-Commerce Analytics")
 with filter_col:
@@ -176,6 +213,7 @@ with btn_col:
         help="Toggle currency between BRL (R$) and INR (₹)",
     ):
         st.session_state["currency"] = "BRL" if is_inr else "INR"
+        st.session_state["just_toggled_currency"] = True
         st.rerun()
 
 currency = st.session_state["currency"]
