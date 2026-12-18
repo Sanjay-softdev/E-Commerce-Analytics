@@ -46,46 +46,95 @@ def format_int(value: float | int) -> str:
     return f"{int(value):,}"
 
 
-def render_kpi_card(
-    label: str,
-    value: str,
-    icon: str,
-    badge_bg: str,
-) -> None:
-    """Render an elevated KPI card with a soft-tinted icon badge, label, and bold value."""
+ICON_SPECS: dict[str, tuple[str, str, str]] = {
+    "revenue": (
+        "#fde8ea",
+        "#d93848",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>',
+    ),
+    "orders": (
+        "#e8f1fd",
+        "#2563eb",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>',
+    ),
+    "customers": (
+        "#e6f5ec",
+        "#15803d",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    ),
+    "aov": (
+        "#fef5db",
+        "#b45309",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
+    ),
+    "sellers": (
+        "#efeafe",
+        "#6d28d9",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg>',
+    ),
+    "rating": (
+        "#ffedd8",
+        "#c2410c",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    ),
+    "delivered": (
+        "#e8f1fd",
+        "#2563eb",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>',
+    ),
+    "delivery_time": (
+        "#fef5db",
+        "#b45309",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
+    ),
+    "on_time": (
+        "#e6f5ec",
+        "#15803d",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    ),
+    "delayed": (
+        "#fde8ea",
+        "#d93848",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    ),
+}
+
+
+def render_kpi_card(label: str, value: str, icon_key: str) -> None:
+    """Render an elevated KPI card with a clean vector SVG icon badge, label, and bold value."""
     safe_label = html.escape(label)
     safe_value = html.escape(value)
+    badge_bg, icon_color, svg_markup = ICON_SPECS.get(icon_key, ICON_SPECS["orders"])
     st.markdown(
         f"""
         <div style="
             background: #ffffff;
             border: 1px solid #e6e8ec;
             border-radius: 14px;
-            padding: 18px 20px;
+            padding: 16px 18px;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-            margin-bottom: 12px;
+            margin-bottom: 8px;
         ">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 10px;">
                 <span style="
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    width: 38px;
-                    height: 38px;
+                    width: 36px;
+                    height: 36px;
                     border-radius: 10px;
                     background: {badge_bg};
-                    font-size: 19px;
-                    line-height: 1;
-                ">{icon}</span>
+                    color: {icon_color};
+                ">{svg_markup}</span>
                 <span style="
                     color: #5b6270;
-                    font-size: 0.95rem;
+                    font-size: 0.92rem;
                     font-weight: 500;
                 ">{safe_label}</span>
             </div>
             <div style="
                 color: #1f2937;
-                font-size: 1.85rem;
+                font-size: 1.78rem;
                 font-weight: 700;
                 letter-spacing: -0.02em;
                 line-height: 1.2;

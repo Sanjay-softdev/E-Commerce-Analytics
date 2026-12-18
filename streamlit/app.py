@@ -45,9 +45,20 @@ from utils import (
 
 st.set_page_config(
     page_title="CartPulse | E-Commerce Analytics",
-    page_icon="🛒",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
+)
+
+st.markdown(
+    """
+    <style>
+        .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 1.5rem;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 if "currency" not in st.session_state:
@@ -95,12 +106,6 @@ with st.sidebar:
 
 currency = st.session_state["currency"]
 curr_sym = currency_symbol(currency)
-curr_caption = (
-    "Showing original Brazilian Real (`BRL / R$`) figures."
-    if currency == "BRL"
-    else f"Converted to Indian Rupee (`INR / ₹`) using `1 BRL = ₹{brl_to_inr_rate:.2f}`."
-)
-st.caption(f"End-to-end MySQL-backed analytics dashboard covering Sales, Customers, Sellers, Delivery, Customer Experience & Hypothesis Testing. | {curr_caption}")
 
 where_sql, params = build_where_clause(
     start_date=start_dt,
@@ -142,7 +147,6 @@ selected_section = st.pills(
 )
 st.session_state["active_section"] = selected_section or st.session_state["active_section"]
 active_section = st.session_state["active_section"]
-st.divider()
 
 # ==============================================================================
 # SECTION 1: BUSINESS OVERVIEW
@@ -153,21 +157,20 @@ if active_section == NAV_SECTIONS[0]:
 
     row1 = st.columns(3)
     with row1[0]:
-        render_kpi_card("Total Revenue", format_currency(float(kpi["total_revenue"]), currency, brl_to_inr_rate), "💰", "#fde8ea")
+        render_kpi_card("Total Revenue", format_currency(float(kpi["total_revenue"]), currency, brl_to_inr_rate), "revenue")
     with row1[1]:
-        render_kpi_card("Total Orders", format_int(kpi["total_orders"]), "🧾", "#e8f1fd")
+        render_kpi_card("Total Orders", format_int(kpi["total_orders"]), "orders")
     with row1[2]:
-        render_kpi_card("Total Customers", format_int(kpi["total_customers"]), "👥", "#e6f5ec")
+        render_kpi_card("Total Customers", format_int(kpi["total_customers"]), "customers")
 
     row2 = st.columns(3)
     with row2[0]:
-        render_kpi_card("Average Order Value", format_currency(float(kpi["avg_order_value"]), currency, brl_to_inr_rate), "🏷️", "#fef5db")
+        render_kpi_card("Average Order Value", format_currency(float(kpi["avg_order_value"]), currency, brl_to_inr_rate), "aov")
     with row2[1]:
-        render_kpi_card("Total Sellers", format_int(kpi["total_sellers"]), "🏪", "#efeafe")
+        render_kpi_card("Total Sellers", format_int(kpi["total_sellers"]), "sellers")
     with row2[2]:
-        render_kpi_card("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5", "⭐", "#ffedd8")
+        render_kpi_card("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5", "rating")
 
-    st.divider()
     col_left, col_right = st.columns(2)
 
     pay_mix = convert_currency_df(run_query(payment_mix_query(where_sql), params), ["total_payment_value"], currency, brl_to_inr_rate)
@@ -360,13 +363,13 @@ elif active_section == NAV_SECTIONS[4]:
     deliv_kpi = run_query(delivery_overview_query(where_sql), params).iloc[0]
     d1, d2, d3, d4 = st.columns(4)
     with d1:
-        render_kpi_card("Delivered Orders", format_int(deliv_kpi["delivered_orders"] or 0), "📦", "#e8f1fd")
+        render_kpi_card("Delivered Orders", format_int(deliv_kpi["delivered_orders"] or 0), "delivered")
     with d2:
-        render_kpi_card("Average Delivery Time", f"{float(deliv_kpi['avg_delivery_days'] or 0):.2f} days", "🚚", "#fef5db")
+        render_kpi_card("Average Delivery Time", f"{float(deliv_kpi['avg_delivery_days'] or 0):.2f} days", "delivery_time")
     with d3:
-        render_kpi_card("On-Time Orders", format_int(deliv_kpi["on_time_orders"] or 0), "✅", "#e6f5ec")
+        render_kpi_card("On-Time Orders", format_int(deliv_kpi["on_time_orders"] or 0), "on_time")
     with d4:
-        render_kpi_card("Delayed Orders (%)", f"{format_int(deliv_kpi['delayed_orders'] or 0)} ({float(deliv_kpi['delay_rate_pct'] or 0):.2f}%)", "⏱️", "#fde8ea")
+        render_kpi_card("Delayed Orders (%)", f"{format_int(deliv_kpi['delayed_orders'] or 0)} ({float(deliv_kpi['delay_rate_pct'] or 0):.2f}%)", "delayed")
 
     deliv_loc = run_query(delivery_by_location_query(where_sql), params)
     deliv_rev = run_query(delivery_vs_review_query(where_sql), params)
