@@ -46,55 +46,73 @@ def format_int(value: float | int) -> str:
     return f"{int(value):,}"
 
 
+THEME_DISCRETE = ["#b83e48", "#26201e", "#d46a73", "#6b625f", "#e5a3a8"]
+THEME_CONTINUOUS = ["#f5e4e6", "#df8c93", "#b83e48", "#7d232b", "#26201e"]
+
+
+def style_plotly_fig(fig):
+    """Apply the Charcoal (#26201e) & Crimson (#b83e48) visual theme to a Plotly figure."""
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#ffffff",
+        font=dict(color="#26201e"),
+        title_font=dict(color="#26201e", size=16),
+        xaxis=dict(gridcolor="#ede9e7", zerolinecolor="#ded8d5"),
+        yaxis=dict(gridcolor="#ede9e7", zerolinecolor="#ded8d5"),
+        hoverlabel=dict(bgcolor="#26201e", font_color="#ffffff", bordercolor="#b83e48"),
+    )
+    return fig
+
+
 ICON_SPECS: dict[str, tuple[str, str, str]] = {
     "revenue": (
-        "#fde8ea",
-        "#d93848",
+        "#f9e6e8",
+        "#b83e48",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>',
     ),
     "orders": (
-        "#e8f1fd",
-        "#2563eb",
+        "#efecea",
+        "#26201e",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>',
     ),
     "customers": (
-        "#e6f5ec",
-        "#15803d",
+        "#ebe7e5",
+        "#4a4340",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     ),
     "aov": (
-        "#fef5db",
-        "#b45309",
+        "#faece6",
+        "#b4533c",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
     ),
     "sellers": (
-        "#efeafe",
-        "#6d28d9",
+        "#f3eaee",
+        "#7d232b",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg>',
     ),
     "rating": (
-        "#ffedd8",
-        "#c2410c",
+        "#f9eedc",
+        "#9e5a16",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     ),
     "delivered": (
-        "#e8f1fd",
-        "#2563eb",
+        "#efecea",
+        "#26201e",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>',
     ),
     "delivery_time": (
-        "#fef5db",
-        "#b45309",
+        "#faece6",
+        "#b4533c",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
     ),
     "on_time": (
-        "#e6f5ec",
-        "#15803d",
+        "#e7f2ec",
+        "#2e6f4e",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
     ),
     "delayed": (
-        "#fde8ea",
-        "#d93848",
+        "#f9e6e8",
+        "#b83e48",
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
     ),
 }
@@ -109,10 +127,10 @@ def render_kpi_card(label: str, value: str, icon_key: str) -> None:
         f"""
         <div style="
             background: #ffffff;
-            border: 1px solid #e6e8ec;
+            border: 1px solid #e6e0dd;
             border-radius: 14px;
             padding: 16px 18px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 2px 8px rgba(38, 32, 30, 0.04);
             margin-bottom: 8px;
         ">
             <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 10px;">
@@ -127,13 +145,13 @@ def render_kpi_card(label: str, value: str, icon_key: str) -> None:
                     color: {icon_color};
                 ">{svg_markup}</span>
                 <span style="
-                    color: #5b6270;
+                    color: #6b625f;
                     font-size: 0.92rem;
                     font-weight: 500;
                 ">{safe_label}</span>
             </div>
             <div style="
-                color: #1f2937;
+                color: #26201e;
                 font-size: 1.78rem;
                 font-weight: 700;
                 letter-spacing: -0.02em;
@@ -146,14 +164,31 @@ def render_kpi_card(label: str, value: str, icon_key: str) -> None:
 
 
 def render_insight_card(title: str, observation: str, interpretation: str, impact: str) -> None:
-    """Render a structured Observation -> Interpretation -> Business Impact insight block."""
+    """Render a Charcoal & Crimson themed Observation -> Interpretation -> Business Impact card."""
+    safe_title = html.escape(title)
+    safe_obs = html.escape(observation)
+    safe_int = html.escape(interpretation)
+    safe_imp = html.escape(impact)
     st.markdown(
         f"""
-        **{title}**
-        - **Observation:** {observation}
-        - **Interpretation:** {interpretation}
-        - **Business Impact:** {impact}
-        """
+        <div style="
+            background: #ffffff;
+            border: 1px solid #e6e0dd;
+            border-left: 4px solid #b83e48;
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 2px 8px rgba(38, 32, 30, 0.04);
+            margin-bottom: 12px;
+        ">
+            <div style="color: #26201e; font-size: 1.02rem; font-weight: 700; margin-bottom: 8px;">{safe_title}</div>
+            <div style="color: #4a4340; font-size: 0.93rem; line-height: 1.55;">
+                <div><strong style="color: #26201e;">Observation:</strong> {safe_obs}</div>
+                <div><strong style="color: #26201e;">Interpretation:</strong> {safe_int}</div>
+                <div><strong style="color: #b83e48;">Business Impact:</strong> {safe_imp}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
 

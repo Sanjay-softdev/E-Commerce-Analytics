@@ -32,6 +32,8 @@ from queries import (
 )
 from utils import (
     DEFAULT_BRL_TO_INR,
+    THEME_CONTINUOUS,
+    THEME_DISCRETE,
     convert_currency_df,
     currency_symbol,
     format_currency,
@@ -41,6 +43,7 @@ from utils import (
     run_category_anova,
     run_delivery_ttest,
     run_payment_chi_square,
+    style_plotly_fig,
 )
 
 st.set_page_config(
@@ -72,10 +75,10 @@ st.markdown(
         @keyframes slideCircleRight {{
             0%   {{ transform: translateX(0) scale(1); background-color: #b83e48; }}
             50%  {{ transform: translateX(68px) scale(1.08); }}
-            100% {{ transform: translateX(136px) scale(1); background-color: #0b63d1; }}
+            100% {{ transform: translateX(136px) scale(1); background-color: #4a4340; }}
         }}
         @keyframes slideCircleLeft {{
-            0%   {{ transform: translateX(136px) scale(1); background-color: #0b63d1; }}
+            0%   {{ transform: translateX(136px) scale(1); background-color: #4a4340; }}
             50%  {{ transform: translateX(68px) scale(1.08); }}
             100% {{ transform: translateX(0) scale(1); background-color: #b83e48; }}
         }}
@@ -158,11 +161,31 @@ st.markdown(
         }}
         .st-key-currency_toggle button[data-testid="stBaseButton-primary"]::before {{
             content: "R$";
-            background-color: #0b63d1;
+            background-color: #4a4340;
             color: #ffffff;
             font-size: 14px;
             transform: translateX(136px);
             {slide_right_anim}
+        }}
+        /* --- Filters Popover Pill --- */
+        [data-testid="stPopover"] > button {{
+            background-color: #26201e !important;
+            color: #ffffff !important;
+            border: 1.5px solid #26201e !important;
+            border-radius: 999px !important;
+            height: 48px !important;
+            padding: 0 18px !important;
+            font-weight: 700 !important;
+            box-shadow: 0 3px 10px rgba(38, 32, 30, 0.14);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }}
+        [data-testid="stPopover"] > button:hover {{
+            background-color: #322a27 !important;
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #b83e48 !important;
+            transform: translateY(-1px);
+        }}
+        [data-testid="stPopover"] > button * {{
+            color: #ffffff !important;
         }}
         /* --- Dark Numbered Pill Tabs (.st-key-nav_pills) --- */
         .st-key-nav_pills [data-testid="stButtonGroup"] > div:last-child {{
@@ -353,9 +376,9 @@ if active_section == NAV_SECTIONS[0]:
                 values="total_payment_value",
                 hole=0.45,
                 title=f"Payment Revenue Share by Method ({currency})",
-                color_discrete_sequence=px.colors.qualitative.Set2,
+                color_discrete_sequence=THEME_DISCRETE,
             )
-            st.plotly_chart(fig_pay, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_pay), width="stretch")
 
     monthly_ov = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     with col_right:
@@ -368,8 +391,8 @@ if active_section == NAV_SECTIONS[0]:
                 title=f"Monthly Gross Revenue Trajectory ({currency})",
                 labels={"order_month": "Month", "revenue": f"Revenue ({currency})"},
             )
-            fig_ov_trend.update_traces(line_color="#1f77b4")
-            st.plotly_chart(fig_ov_trend, width="stretch")
+            fig_ov_trend.update_traces(line_color="#b83e48", marker_color="#26201e", line_width=3)
+            st.plotly_chart(style_plotly_fig(fig_ov_trend), width="stretch")
 
 # ==============================================================================
 # SECTION 2: SALES ANALYSIS
@@ -380,15 +403,15 @@ elif active_section == NAV_SECTIONS[1]:
     monthly_df = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     if not monthly_df.empty:
         fig_sales = go.Figure()
-        fig_sales.add_trace(go.Bar(x=monthly_df["order_month"], y=monthly_df["orders"], name="Orders", yaxis="y2", opacity=0.35, marker_color="#ff7f0e"))
-        fig_sales.add_trace(go.Scatter(x=monthly_df["order_month"], y=monthly_df["revenue"], name=f"Revenue ({currency})", mode="lines+markers", line=dict(color="#1f77b4", width=3)))
+        fig_sales.add_trace(go.Bar(x=monthly_df["order_month"], y=monthly_df["orders"], name="Orders", yaxis="y2", opacity=0.25, marker_color="#26201e"))
+        fig_sales.add_trace(go.Scatter(x=monthly_df["order_month"], y=monthly_df["revenue"], name=f"Revenue ({currency})", mode="lines+markers", line=dict(color="#b83e48", width=3), marker=dict(color="#26201e")))
         fig_sales.update_layout(
             title=f"Monthly Revenue Trend & Order Volume ({currency})",
             yaxis=dict(title=f"Revenue ({currency})"),
             yaxis2=dict(title="Orders", overlaying="y", side="right"),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
-        st.plotly_chart(fig_sales, width="stretch")
+        st.plotly_chart(style_plotly_fig(fig_sales), width="stretch")
 
     s_col1, s_col2 = st.columns(2)
     cat_rev = convert_currency_df(run_query(revenue_by_category_query(where_sql, limit=15), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
@@ -402,9 +425,9 @@ elif active_section == NAV_SECTIONS[1]:
                 color="avg_order_value",
                 title=f"Top 15 Categories by Revenue ({currency})",
                 labels={"revenue": f"Revenue ({currency})", "category": "", "avg_order_value": f"AOV ({currency})"},
-                color_continuous_scale="Tealgrn",
+                color_continuous_scale=THEME_CONTINUOUS,
             )
-            st.plotly_chart(fig_cat, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_cat), width="stretch")
 
     state_sales = convert_currency_df(run_query(sales_by_location_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     with s_col2:
@@ -416,9 +439,9 @@ elif active_section == NAV_SECTIONS[1]:
                 color="avg_order_value",
                 title=f"Sales by Top 12 Customer States ({currency})",
                 labels={"customer_state": "State", "revenue": f"Revenue ({currency})", "avg_order_value": f"AOV ({currency})"},
-                color_continuous_scale="Blues",
+                color_continuous_scale=THEME_CONTINUOUS,
             )
-            st.plotly_chart(fig_state, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_state), width="stretch")
 
     st.markdown(f"#### Top-Selling Products ({currency})")
     top_prods = convert_currency_df(run_query(top_products_query(where_sql, limit=15), params), ["product_revenue", "avg_unit_price"], currency, brl_to_inr_rate)
@@ -444,9 +467,9 @@ elif active_section == NAV_SECTIONS[2]:
                 color="unique_customers",
                 title="Customer Distribution Across Top 12 States",
                 labels={"customer_state": "State", "unique_customers": "Unique Customers"},
-                color_continuous_scale="Viridis",
+                color_continuous_scale=THEME_CONTINUOUS,
             )
-            st.plotly_chart(fig_cdist, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_cdist), width="stretch")
 
     with c_col2:
         if not repeat_df.empty:
@@ -458,9 +481,9 @@ elif active_section == NAV_SECTIONS[2]:
                 text="customer_count",
                 title=f"Repeat vs. New Customers (Avg Spending in {currency} & Count)",
                 labels={"customer_type": "Segment", "avg_customer_spending": f"Avg Spending ({currency})"},
-                color_discrete_sequence=["#4c78a8", "#f58518"],
+                color_discrete_sequence=["#26201e", "#b83e48"],
             )
-            st.plotly_chart(fig_rep, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_rep), width="stretch")
 
     if not cust_spend.empty:
         capped_spend = cust_spend["customer_spending"].clip(upper=cust_spend["customer_spending"].quantile(0.98))
@@ -469,10 +492,10 @@ elif active_section == NAV_SECTIONS[2]:
             nbins=45,
             title=f"Customer Spending Distribution ({currency}, capped at 98th percentile)",
             labels={"value": f"Customer Spending ({currency})"},
-            color_discrete_sequence=["#2a9d8f"],
+            color_discrete_sequence=["#b83e48"],
         )
         fig_hist.update_layout(showlegend=False)
-        st.plotly_chart(fig_hist, width="stretch")
+        st.plotly_chart(style_plotly_fig(fig_hist), width="stretch")
 
     st.markdown(f"#### Top Customers by Total Spending ({currency})")
     top_cust_df = convert_currency_df(run_query(top_customers_query(where_sql, limit=15), params), ["total_spending", "avg_order_value"], currency, brl_to_inr_rate)
@@ -522,10 +545,10 @@ elif active_section == NAV_SECTIONS[3]:
                 color="avg_seller_rating",
                 title=f"Top Sellers by {seller_sort_by}",
                 labels={metric_col: x_label, "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
-                color_continuous_scale="RdYlGn",
+                color_continuous_scale=THEME_CONTINUOUS,
                 range_color=[2.5, 5.0],
             )
-            st.plotly_chart(fig_sel, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_sel), width="stretch")
 
     with sp2:
         if not cat_perf_df.empty:
@@ -538,9 +561,9 @@ elif active_section == NAV_SECTIONS[3]:
                 color="avg_order_value",
                 title=f"Category Performance: Orders vs. Avg Rating (sized by Revenue in {currency})",
                 labels={"orders": "Order Count", "avg_review_score": "Avg Review Score", "avg_order_value": f"AOV ({currency})"},
-                color_continuous_scale="Plasma",
+                color_continuous_scale=THEME_CONTINUOUS,
             )
-            st.plotly_chart(fig_cat_scatter, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_cat_scatter), width="stretch")
 
     st.markdown(f"#### Top Sellers Detail Table ({currency})")
     st.dataframe(top_sellers, width="stretch", hide_index=True)
@@ -575,9 +598,9 @@ elif active_section == NAV_SECTIONS[4]:
                 hole=0.45,
                 title="On-Time vs. Delayed Orders Share",
                 color="delivery_status",
-                color_discrete_map={"On Time": "#2ca02c", "Delayed": "#d62728"},
+                color_discrete_map={"On Time": "#26201e", "Delayed": "#b83e48"},
             )
-            st.plotly_chart(fig_ontime, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_ontime), width="stretch")
 
     with dl2:
         if not deliv_rev.empty:
@@ -589,10 +612,10 @@ elif active_section == NAV_SECTIONS[4]:
                 text="avg_review_score",
                 title="Delivery Delay Impact on Review Score",
                 labels={"delivery_status": "Delivery Status", "avg_review_score": "Avg Review Score"},
-                color_discrete_map={"On Time": "#2ca02c", "Delayed": "#d62728"},
+                color_discrete_map={"On Time": "#26201e", "Delayed": "#b83e48"},
             )
             fig_drev.update_yaxes(range=[0, 5.2])
-            st.plotly_chart(fig_drev, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_drev), width="stretch")
 
     if not deliv_loc.empty:
         fig_dstate = px.bar(
@@ -602,9 +625,9 @@ elif active_section == NAV_SECTIONS[4]:
             color="avg_delivery_days",
             title="Top 15 States by Delivery Delay Rate (%)",
             labels={"customer_state": "State", "delay_rate_pct": "Delay Rate (%)", "avg_delivery_days": "Avg Days"},
-            color_continuous_scale="Reds",
+            color_continuous_scale=THEME_CONTINUOUS,
         )
-        st.plotly_chart(fig_dstate, width="stretch")
+        st.plotly_chart(style_plotly_fig(fig_dstate), width="stretch")
 
 # ==============================================================================
 # SECTION 6: CUSTOMER EXPERIENCE, STATISTICAL TESTS & BUSINESS INSIGHTS
@@ -626,9 +649,9 @@ elif active_section == NAV_SECTIONS[5]:
                 color="review_score",
                 title="Review Score Distribution (1 to 5 Stars)",
                 labels={"review_score": "Review Score", "order_count": "Order Count"},
-                color_continuous_scale="RdYlGn",
+                color_continuous_scale=THEME_CONTINUOUS,
             )
-            st.plotly_chart(fig_rdist, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_rdist), width="stretch")
 
     with ce2:
         if not deliv_buckets.empty:
@@ -640,8 +663,9 @@ elif active_section == NAV_SECTIONS[5]:
                 title="Customer Rating Decay by Delivery Time Bucket",
                 labels={"delivery_bucket": "Delivery Duration", "avg_review_score": "Avg Review Score"},
             )
+            fig_buckets.update_traces(line_color="#b83e48", marker_color="#26201e", line_width=3)
             fig_buckets.update_yaxes(range=[1, 5])
-            st.plotly_chart(fig_buckets, width="stretch")
+            st.plotly_chart(style_plotly_fig(fig_buckets), width="stretch")
 
     if not rev_cats.empty:
         c_best, c_worst = st.columns(2)
@@ -667,7 +691,7 @@ elif active_section == NAV_SECTIONS[5]:
         st.markdown("**1. Independent Two-Sample T-Test**")
         st.caption("Delayed vs. On-Time Review Scores")
         if ttest_res:
-            st.metric("Mean Gap (Delayed - On Time)", f"{ttest_res['mean_delayed'] - ttest_res['mean_on_time']:.2f} stars")
+            render_kpi_card("Mean Gap (Delayed - On Time)", f"{ttest_res['mean_delayed'] - ttest_res['mean_on_time']:.2f} stars", "delayed")
             st.write(f"- On Time: **{ttest_res['mean_on_time']:.3f}** (n={ttest_res['n_on_time']:,})")
             st.write(f"- Delayed: **{ttest_res['mean_delayed']:.3f}** (n={ttest_res['n_delayed']:,})")
             st.write(f"- Welch $t = {ttest_res['t_stat']:.2f}$, $p = {ttest_res['p_val']:.2e}$")
@@ -679,7 +703,7 @@ elif active_section == NAV_SECTIONS[5]:
         st.markdown("**2. One-Way ANOVA**")
         st.caption("Average Order Value Across Categories")
         if anova_res:
-            st.metric("ANOVA F-Statistic", f"{anova_res['f_stat']:.2f}")
+            render_kpi_card("ANOVA F-Statistic", f"{anova_res['f_stat']:.2f}", "aov")
             st.write(f"- Categories tested (≥30 orders): **{anova_res['num_categories']}**")
             st.write(f"- Orders analyzed: **{anova_res['n_orders']:,}**")
             st.write(f"- $p = {anova_res['p_val']:.2e}$, $\\eta^2 = {anova_res['eta_sq']:.4f}$")
@@ -691,7 +715,7 @@ elif active_section == NAV_SECTIONS[5]:
         st.markdown("**3. Chi-Square Test of Independence**")
         st.caption("Payment Method vs. Order Status")
         if chi_res:
-            st.metric("Chi-Square Statistic", f"{chi_res['chi2']:.2f}")
+            render_kpi_card("Chi-Square Statistic", f"{chi_res['chi2']:.2f}", "orders")
             st.write(f"- dof = **{chi_res['dof']}**, $p = {chi_res['p_val']:.2e}$")
             st.write(f"- Cramér's $V = {chi_res['cramers_v']:.4f}$")
             st.success("Reject H₀: Payment method is associated with order status." if chi_res["p_val"] < 0.05 else "Fail to reject H₀.")
