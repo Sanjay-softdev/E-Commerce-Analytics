@@ -1,0 +1,20 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Environment & Secrets (never commit credentials)
+.env
+*.pem
+*.key
+
+# Large Datasets (per project guidelines, do not upload raw/cleaned CSVs to GitHub)
+data/raw/*.csv
+data/cleaned/*.csv
+
+# OS / IDE files
+.DS_Store
+.vscode/
+.idea/
