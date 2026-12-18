@@ -132,9 +132,39 @@ st.markdown(
 if "currency" not in st.session_state:
     st.session_state["currency"] = "BRL"
 
-header_col, btn_col = st.columns([3.8, 1.5], vertical_alignment="center")
+# --- Load Filter Bounds & Options ---
+bounds = run_query(FILTER_OPTIONS_SQL).iloc[0]
+all_states = run_query(STATES_LIST_SQL)["customer_state"].tolist()
+all_categories = run_query(CATEGORIES_LIST_SQL)["category"].tolist()
+
+header_col, filter_col, btn_col = st.columns([3.6, 0.85, 1.25], vertical_alignment="center")
 with header_col:
     st.title("CartPulse: E-Commerce Analytics")
+with filter_col:
+    with st.popover("Filters", icon=":material/tune:", width="stretch"):
+        st.markdown("**Dashboard Filters**")
+        date_range = st.date_input(
+            "Purchase Date Range",
+            value=(bounds["min_date"], bounds["max_date"]),
+            min_value=bounds["min_date"],
+            max_value=bounds["max_date"],
+        )
+        if isinstance(date_range, tuple) and len(date_range) == 2:
+            start_dt, end_dt = str(date_range[0]), str(date_range[1])
+        else:
+            start_dt, end_dt = str(bounds["min_date"]), str(bounds["max_date"])
+
+        selected_states = tuple(st.multiselect("Customer States (All if empty)", options=all_states))
+        selected_categories = tuple(st.multiselect("Product Categories (All if empty)", options=all_categories))
+        include_canceled = st.checkbox("Include Canceled Orders in Revenue/Sales", value=False)
+        st.markdown("**Currency Settings**")
+        brl_to_inr_rate = st.number_input(
+            "Exchange Rate (1 BRL → INR)",
+            min_value=1.0,
+            max_value=100.0,
+            value=DEFAULT_BRL_TO_INR,
+            step=0.25,
+        )
 with btn_col:
     is_inr = st.session_state["currency"] == "INR"
     btn_label = "Convert to BRL" if is_inr else "Convert to INR"
@@ -147,37 +177,6 @@ with btn_col:
     ):
         st.session_state["currency"] = "BRL" if is_inr else "INR"
         st.rerun()
-
-# --- Sidebar Filters ---
-bounds = run_query(FILTER_OPTIONS_SQL).iloc[0]
-all_states = run_query(STATES_LIST_SQL)["customer_state"].tolist()
-all_categories = run_query(CATEGORIES_LIST_SQL)["category"].tolist()
-
-with st.sidebar:
-    st.header("Dashboard Filters")
-    date_range = st.date_input(
-        "Purchase Date Range",
-        value=(bounds["min_date"], bounds["max_date"]),
-        min_value=bounds["min_date"],
-        max_value=bounds["max_date"],
-    )
-    if isinstance(date_range, tuple) and len(date_range) == 2:
-        start_dt, end_dt = str(date_range[0]), str(date_range[1])
-    else:
-        start_dt, end_dt = str(bounds["min_date"]), str(bounds["max_date"])
-
-    selected_states = tuple(st.multiselect("Customer States (All if empty)", options=all_states))
-    selected_categories = tuple(st.multiselect("Product Categories (All if empty)", options=all_categories))
-    include_canceled = st.checkbox("Include Canceled Orders in Revenue/Sales", value=False)
-    st.divider()
-    st.subheader("Currency Settings")
-    brl_to_inr_rate = st.number_input(
-        "Exchange Rate (1 BRL → INR)",
-        min_value=1.0,
-        max_value=100.0,
-        value=DEFAULT_BRL_TO_INR,
-        step=0.25,
-    )
 
 currency = st.session_state["currency"]
 curr_sym = currency_symbol(currency)
