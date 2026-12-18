@@ -53,7 +53,7 @@ st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 1.5rem;
+            padding-top: 3.25rem;
             padding-bottom: 1.5rem;
         }
         .st-key-currency_toggle {
@@ -62,65 +62,67 @@ st.markdown(
         }
         .st-key-currency_toggle button {
             position: relative;
-            width: 100px !important;
-            min-width: 100px !important;
-            height: 44px !important;
-            min-height: 44px !important;
-            padding: 3px !important;
+            background-color: #26201e !important;
+            color: #ffffff !important;
+            border: none !important;
             border-radius: 999px !important;
-            background-color: #0b63d1 !important;
-            border: 2px solid #0b63d1 !important;
-            box-shadow: 0 2px 6px rgba(11, 99, 209, 0.22);
-            display: flex !important;
+            padding: 6px 20px 6px 6px !important;
+            height: 48px !important;
+            min-height: 48px !important;
+            width: auto !important;
+            display: inline-flex !important;
             align-items: center !important;
-            justify-content: space-between !important;
-            overflow: hidden;
-            transition: all 0.2s ease;
+            gap: 12px !important;
+            white-space: nowrap !important;
+            box-shadow: 0 4px 12px rgba(38, 32, 30, 0.18);
+            cursor: pointer;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.28s ease,
+                        background-color 0.25s ease !important;
         }
         .st-key-currency_toggle button:hover {
-            background-color: #0954b5 !important;
-            border-color: #0954b5 !important;
+            background-color: #322a27 !important;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(184, 62, 72, 0.28);
         }
-        .st-key-currency_toggle button > div {
-            display: none !important;
+        .st-key-currency_toggle button:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 6px rgba(38, 32, 30, 0.2);
         }
-        .st-key-currency_toggle button::before,
-        .st-key-currency_toggle button::after {
-            width: 44px;
+        .st-key-currency_toggle button > div,
+        .st-key-currency_toggle button p {
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-size: 15px !important;
+            margin: 0 !important;
+            line-height: 1 !important;
+        }
+        .st-key-currency_toggle button::before {
+            width: 36px;
             height: 36px;
-            border-radius: 999px;
+            border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             font-weight: 700;
-            line-height: 1;
-            transition: all 0.2s ease;
+            flex-shrink: 0;
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        background-color 0.25s ease;
         }
-        .st-key-currency_toggle button::before {
+        .st-key-currency_toggle button:hover::before {
+            transform: scale(1.1) rotate(-8deg);
+        }
+        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"]::before {
             content: "₹";
+            background-color: #b83e48;
+            color: #ffffff;
             font-size: 18px;
         }
-        .st-key-currency_toggle button::after {
-            content: "R$";
-            font-size: 15px;
-        }
-        /* BRL active (secondary): left ₹ white on blue, right R$ blue on white circle */
-        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"]::before {
-            color: #ffffff;
-            background: transparent;
-        }
-        .st-key-currency_toggle button[data-testid="stBaseButton-secondary"]::after {
-            color: #0b63d1;
-            background: #ffffff;
-        }
-        /* INR active (primary): left ₹ blue on white circle, right R$ white on blue */
         .st-key-currency_toggle button[data-testid="stBaseButton-primary"]::before {
-            color: #0b63d1;
-            background: #ffffff;
-        }
-        .st-key-currency_toggle button[data-testid="stBaseButton-primary"]::after {
+            content: "R$";
+            background-color: #0b63d1;
             color: #ffffff;
-            background: transparent;
+            font-size: 14px;
         }
     </style>
     """,
@@ -130,18 +132,20 @@ st.markdown(
 if "currency" not in st.session_state:
     st.session_state["currency"] = "BRL"
 
-header_col, btn_col = st.columns([5, 1], vertical_alignment="center")
+header_col, btn_col = st.columns([3.8, 1.5], vertical_alignment="center")
 with header_col:
     st.title("CartPulse: E-Commerce Analytics")
 with btn_col:
-    btn_type = "primary" if st.session_state["currency"] == "INR" else "secondary"
+    is_inr = st.session_state["currency"] == "INR"
+    btn_label = "Convert to BRL" if is_inr else "Convert to INR"
+    btn_type = "primary" if is_inr else "secondary"
     if st.button(
-        "Toggle currency",
+        btn_label,
         key="currency_toggle",
         type=btn_type,
         help="Toggle currency between BRL (R$) and INR (₹)",
     ):
-        st.session_state["currency"] = "INR" if st.session_state["currency"] == "BRL" else "BRL"
+        st.session_state["currency"] = "BRL" if is_inr else "INR"
         st.rerun()
 
 # --- Sidebar Filters ---
