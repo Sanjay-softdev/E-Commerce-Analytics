@@ -346,7 +346,6 @@ active_section = st.session_state["active_section"]
 # SECTION 1: BUSINESS OVERVIEW
 # ==============================================================================
 if active_section == NAV_SECTIONS[0]:
-    st.subheader("1. Business Overview")
     kpi = run_query(overview_kpis_query(where_sql), params).iloc[0]
 
     row1 = st.columns(3)
@@ -398,8 +397,6 @@ if active_section == NAV_SECTIONS[0]:
 # SECTION 2: SALES ANALYSIS
 # ==============================================================================
 elif active_section == NAV_SECTIONS[1]:
-    st.subheader("2. Sales Analysis")
-
     monthly_df = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     if not monthly_df.empty:
         fig_sales = go.Figure()
@@ -451,8 +448,6 @@ elif active_section == NAV_SECTIONS[1]:
 # SECTION 3: CUSTOMER ANALYSIS
 # ==============================================================================
 elif active_section == NAV_SECTIONS[2]:
-    st.subheader("3. Customer Analysis")
-
     repeat_df = convert_currency_df(run_query(customer_repeat_summary_query(where_sql), params), ["total_revenue", "avg_customer_spending"], currency, brl_to_inr_rate)
     cust_loc = run_query(sales_by_location_query(where_sql), params)
     cust_spend = convert_currency_df(run_query(customer_spending_distribution_query(where_sql), params), ["customer_spending"], currency, brl_to_inr_rate)
@@ -505,8 +500,6 @@ elif active_section == NAV_SECTIONS[2]:
 # SECTION 4: SELLER & PRODUCT ANALYSIS
 # ==============================================================================
 elif active_section == NAV_SECTIONS[3]:
-    st.subheader("4. Seller & Product Analysis")
-
     ctrl1, ctrl2 = st.columns([2, 1], vertical_alignment="bottom")
     with ctrl1:
         min_seller_orders = st.slider("Minimum Orders per Seller", min_value=10, max_value=1500, value=50, step=50)
@@ -572,8 +565,6 @@ elif active_section == NAV_SECTIONS[3]:
 # SECTION 5: DELIVERY ANALYSIS
 # ==============================================================================
 elif active_section == NAV_SECTIONS[4]:
-    st.subheader("5. Delivery Analysis")
-
     deliv_kpi = run_query(delivery_overview_query(where_sql), params).iloc[0]
     d1, d2, d3, d4 = st.columns(4)
     with d1:
@@ -633,8 +624,6 @@ elif active_section == NAV_SECTIONS[4]:
 # SECTION 6: CUSTOMER EXPERIENCE, STATISTICAL TESTS & BUSINESS INSIGHTS
 # ==============================================================================
 elif active_section == NAV_SECTIONS[5]:
-    st.subheader("6. Customer Experience, Hypothesis Testing & Business Insights")
-
     rev_dist = run_query(review_distribution_query(where_sql), params)
     rev_cats = run_query(reviews_by_category_query(where_sql), params)
     deliv_buckets = run_query(rating_vs_delivery_buckets_query(where_sql), params)
