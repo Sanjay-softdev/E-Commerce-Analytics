@@ -425,9 +425,27 @@ elif active_section == NAV_SECTIONS[2]:
 elif active_section == NAV_SECTIONS[3]:
     st.subheader("4. Seller & Product Analysis")
 
-    min_seller_orders = st.slider("Minimum Orders per Seller", min_value=1, max_value=100, value=20, step=5)
+    ctrl1, ctrl2 = st.columns([2, 1], vertical_alignment="bottom")
+    with ctrl1:
+        min_seller_orders = st.slider("Minimum Orders per Seller", min_value=10, max_value=1500, value=50, step=50)
+    with ctrl2:
+        seller_sort_by = st.selectbox(
+            "Sort Sellers By",
+            options=["Revenue", "Order Volume", "Avg Rating (Highest)", "Avg Rating (Lowest)"],
+            index=0,
+        )
+
     seller_params = {**params, "min_orders": min_seller_orders}
-    top_sellers = convert_currency_df(run_query(top_sellers_query(where_sql, min_orders=min_seller_orders, limit=20), seller_params), ["seller_revenue"], currency, brl_to_inr_rate)
+    top_sellers_raw = convert_currency_df(
+        run_query(top_sellers_query(where_sql, min_orders=min_seller_orders, sort_by=seller_sort_by, limit=20), seller_params),
+        ["seller_revenue"],
+        currency,
+        brl_to_inr_rate,
+    )
+    qualifying_count = int(top_sellers_raw["qualifying_sellers"].iloc[0]) if not top_sellers_raw.empty else 0
+    top_sellers = top_sellers_raw.drop(columns=["qualifying_sellers"], errors="ignore")
+    st.caption(f"Showing top {len(top_sellers)} of **{qualifying_count:,}** sellers with at least **{min_seller_orders:,}** orders (sorted by {seller_sort_by}).")
+
     cat_perf_df = convert_currency_df(run_query(category_performance_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
 
     sp1, sp2 = st.columns(2)
@@ -435,14 +453,16 @@ elif active_section == NAV_SECTIONS[3]:
         if not top_sellers.empty:
             top_sellers_plot = top_sellers.head(12).copy()
             top_sellers_plot["seller_label"] = top_sellers_plot["seller_id"].str[:8] + " (" + top_sellers_plot["seller_state"] + ")"
+            metric_col = "seller_order_count" if seller_sort_by == "Order Volume" else ("avg_seller_rating" if "Rating" in seller_sort_by else "seller_revenue")
+            x_label = "Orders" if metric_col == "seller_order_count" else ("Avg Rating" if metric_col == "avg_seller_rating" else f"Seller Revenue ({currency})")
             fig_sel = px.bar(
-                top_sellers_plot.sort_values("seller_revenue"),
-                x="seller_revenue",
+                top_sellers_plot.iloc[::-1],
+                x=metric_col,
                 y="seller_label",
                 orientation="h",
                 color="avg_seller_rating",
-                title=f"Top Sellers by Revenue ({currency}) & Rating",
-                labels={"seller_revenue": f"Seller Revenue ({currency})", "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
+                title=f"Top Sellers by {seller_sort_by}",
+                labels={metric_col: x_label, "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
                 color_continuous_scale="RdYlGn",
                 range_color=[2.5, 5.0],
             )

@@ -229,8 +229,20 @@ def customer_spending_distribution_query(where_sql: str) -> str:
     """
 
 
-def top_sellers_query(where_sql: str, min_orders: int = 10, limit: int = 15) -> str:
-    """Return SQL for top sellers by revenue, order count, and average review score."""
+def top_sellers_query(
+    where_sql: str,
+    min_orders: int = 10,
+    sort_by: str = "Revenue",
+    limit: int = 20,
+) -> str:
+    """Return SQL for sellers filtered by minimum orders and sorted by the chosen metric."""
+    sort_map = {
+        "Revenue": "seller_revenue DESC",
+        "Order Volume": "seller_order_count DESC, seller_revenue DESC",
+        "Avg Rating (Highest)": "avg_seller_rating DESC, seller_order_count DESC",
+        "Avg Rating (Lowest)": "avg_seller_rating ASC, seller_order_count DESC",
+    }
+    order_clause = sort_map.get(sort_by, "seller_revenue DESC")
     return f"""
     WITH seller_metrics AS (
         SELECT
@@ -250,9 +262,10 @@ def top_sellers_query(where_sql: str, min_orders: int = 10, limit: int = 15) -> 
     )
     SELECT
         *,
+        COUNT(*) OVER () AS qualifying_sellers,
         RANK() OVER (ORDER BY seller_revenue DESC) AS revenue_rank
     FROM seller_metrics
-    ORDER BY seller_revenue DESC
+    ORDER BY {order_clause}
     LIMIT {int(limit)};
     """
 
