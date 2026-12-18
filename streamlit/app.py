@@ -164,6 +164,67 @@ st.markdown(
             transform: translateX(136px);
             {slide_right_anim}
         }}
+        /* --- Dark Numbered Pill Tabs (.st-key-nav_pills) --- */
+        .st-key-nav_pills [data-testid="stButtonGroup"] > div:last-child {{
+            padding: 5px 4px !important;
+            gap: 10px !important;
+            flex-wrap: wrap !important;
+        }}
+        .st-key-nav_pills [data-variant="pills"] {{
+            background-color: #26201e !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 999px !important;
+            padding: 6px 18px 6px 6px !important;
+            height: 46px !important;
+            min-height: 46px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 10px !important;
+            cursor: pointer !important;
+            box-shadow: 0 2px 6px rgba(38, 32, 30, 0.14) !important;
+            transition: transform 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease !important;
+        }}
+        .st-key-nav_pills [data-variant="pills"]:hover {{
+            background-color: #322a27 !important;
+            transform: translateY(-1px);
+        }}
+        .st-key-nav_pills [data-variant="pills"] * {{
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-size: 14.5px !important;
+            line-height: 1 !important;
+        }}
+        .st-key-nav_pills [data-variant="pills"]::before {{
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: #ffffff;
+            background-color: #4a4340;
+            flex-shrink: 0;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(1)::before {{ content: "1"; }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(2)::before {{ content: "2"; }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(3)::before {{ content: "3"; }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(4)::before {{ content: "4"; }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(5)::before {{ content: "5"; }}
+        .st-key-nav_pills [data-variant="pills"]:nth-child(6)::before {{ content: "6"; }}
+        .st-key-nav_pills [data-variant="pills"][data-selected],
+        .st-key-nav_pills [data-variant="pills"][aria-selected="true"] {{
+            background-color: #26201e !important;
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.8px #b83e48 !important;
+        }}
+        .st-key-nav_pills [data-variant="pills"][data-selected]::before,
+        .st-key-nav_pills [data-variant="pills"][aria-selected="true"]::before {{
+            background-color: #b83e48 !important;
+            transform: scale(1.04);
+        }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -236,18 +297,16 @@ where_all_status, params_all_status = build_where_clause(
 
 # --- Pill Navigation matching the 6 PDF Sections ---
 NAV_SECTIONS = [
-    "1. Business Overview",
-    "2. Sales Analysis",
-    "3. Customer Analysis",
-    "4. Seller & Product Analysis",
-    "5. Delivery Analysis",
-    "6. Customer Experience & Insights",
+    "Business Overview",
+    "Sales Analysis",
+    "Customer Analysis",
+    "Seller & Product Analysis",
+    "Delivery Analysis",
+    "Customer Experience & Insights",
 ]
-if "active_section" not in st.session_state:
+if "active_section" not in st.session_state or st.session_state["active_section"] not in NAV_SECTIONS:
     st.session_state["active_section"] = NAV_SECTIONS[0]
-if "nav_pills" not in st.session_state:
-    st.session_state["nav_pills"] = st.session_state["active_section"]
-elif st.session_state["nav_pills"] is None:
+if "nav_pills" not in st.session_state or st.session_state["nav_pills"] not in NAV_SECTIONS:
     st.session_state["nav_pills"] = st.session_state["active_section"]
 
 selected_section = st.pills(
