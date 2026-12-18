@@ -31,7 +31,10 @@ from queries import (
     top_sellers_query,
 )
 from utils import (
-    format_brl,
+    DEFAULT_BRL_TO_INR,
+    convert_currency_df,
+    currency_symbol,
+    format_currency,
     format_int,
     render_insight_card,
     run_category_anova,
@@ -46,8 +49,17 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.title("Cart2Insights: Decoding E-Commerce Performance")
-st.caption("End-to-end MySQL-backed analytics dashboard covering Sales, Customers, Sellers, Delivery, Customer Experience & Hypothesis Testing.")
+if "currency" not in st.session_state:
+    st.session_state["currency"] = "BRL"
+
+header_col, btn_col = st.columns([4, 1.3], vertical_alignment="center")
+with header_col:
+    st.title("Cart2Insights: Decoding E-Commerce Performance")
+with btn_col:
+    btn_label = "Convert to INR (₹)" if st.session_state["currency"] == "BRL" else "Switch to BRL (R$)"
+    if st.button(btn_label, type="primary", width="stretch"):
+        st.session_state["currency"] = "INR" if st.session_state["currency"] == "BRL" else "BRL"
+        st.rerun()
 
 # --- Sidebar Filters ---
 bounds = run_query(FILTER_OPTIONS_SQL).iloc[0]
@@ -70,6 +82,24 @@ with st.sidebar:
     selected_states = tuple(st.multiselect("Customer States (All if empty)", options=all_states))
     selected_categories = tuple(st.multiselect("Product Categories (All if empty)", options=all_categories))
     include_canceled = st.checkbox("Include Canceled Orders in Revenue/Sales", value=False)
+    st.divider()
+    st.subheader("Currency Settings")
+    brl_to_inr_rate = st.number_input(
+        "Exchange Rate (1 BRL → INR)",
+        min_value=1.0,
+        max_value=100.0,
+        value=DEFAULT_BRL_TO_INR,
+        step=0.25,
+    )
+
+currency = st.session_state["currency"]
+curr_sym = currency_symbol(currency)
+curr_caption = (
+    "Showing original Brazilian Real (`BRL / R$`) figures."
+    if currency == "BRL"
+    else f"Converted to Indian Rupee (`INR / ₹`) using `1 BRL = ₹{brl_to_inr_rate:.2f}`."
+)
+st.caption(f"End-to-end MySQL-backed analytics dashboard covering Sales, Customers, Sellers, Delivery, Customer Experience & Hypothesis Testing. | {curr_caption}")
 
 where_sql, params = build_where_clause(
     start_date=start_dt,
@@ -103,18 +133,20 @@ with tabs[0]:
     st.subheader("1. Business Overview")
     kpi = run_query(overview_kpis_query(where_sql), params).iloc[0]
 
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.metric("Total Revenue", format_brl(float(kpi["total_revenue"])))
-    c2.metric("Total Orders", format_int(kpi["total_orders"]))
-    c3.metric("Total Customers", format_int(kpi["total_customers"]))
-    c4.metric("Total Sellers", format_int(kpi["total_sellers"]))
-    c5.metric("Average Order Value", format_brl(float(kpi["avg_order_value"])))
-    c6.metric("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5")
+    row1 = st.columns(3)
+    row1[0].metric("Total Revenue", format_currency(float(kpi["total_revenue"]), currency, brl_to_inr_rate))
+    row1[1].metric("Total Orders", format_int(kpi["total_orders"]))
+    row1[2].metric("Total Customers", format_int(kpi["total_customers"]))
+
+    row2 = st.columns(3)
+    row2[0].metric("Average Order Value", format_currency(float(kpi["avg_order_value"]), currency, brl_to_inr_rate))
+    row2[1].metric("Total Sellers", format_int(kpi["total_sellers"]))
+    row2[2].metric("Avg Review Score", f"{float(kpi['avg_review_score']):.2f} / 5")
 
     st.divider()
     col_left, col_right = st.columns(2)
 
-    pay_mix = run_query(payment_mix_query(where_sql), params)
+    pay_mix = convert_currency_df(run_query(payment_mix_query(where_sql), params), ["total_payment_value"], currency, brl_to_inr_rate)
     with col_left:
         if not pay_mix.empty:
             fig_pay = px.pie(
@@ -122,12 +154,12 @@ with tabs[0]:
                 names="payment_type",
                 values="total_payment_value",
                 hole=0.45,
-                title="Payment Revenue Share by Method",
+                title=f"Payment Revenue Share by Method ({currency})",
                 color_discrete_sequence=px.colors.qualitative.Set2,
             )
             st.plotly_chart(fig_pay, width="stretch")
 
-    monthly_ov = run_query(monthly_revenue_trend_query(where_sql), params)
+    monthly_ov = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     with col_right:
         if not monthly_ov.empty:
             fig_ov_trend = px.line(
@@ -135,8 +167,8 @@ with tabs[0]:
                 x="order_month",
                 y="revenue",
                 markers=True,
-                title="Monthly Gross Revenue Trajectory (BRL)",
-                labels={"order_month": "Month", "revenue": "Revenue (BRL)"},
+                title=f"Monthly Gross Revenue Trajectory ({currency})",
+                labels={"order_month": "Month", "revenue": f"Revenue ({currency})"},
             )
             fig_ov_trend.update_traces(line_color="#1f77b4")
             st.plotly_chart(fig_ov_trend, width="stretch")
@@ -147,21 +179,21 @@ with tabs[0]:
 with tabs[1]:
     st.subheader("2. Sales Analysis")
 
-    monthly_df = run_query(monthly_revenue_trend_query(where_sql), params)
+    monthly_df = convert_currency_df(run_query(monthly_revenue_trend_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     if not monthly_df.empty:
         fig_sales = go.Figure()
         fig_sales.add_trace(go.Bar(x=monthly_df["order_month"], y=monthly_df["orders"], name="Orders", yaxis="y2", opacity=0.35, marker_color="#ff7f0e"))
-        fig_sales.add_trace(go.Scatter(x=monthly_df["order_month"], y=monthly_df["revenue"], name="Revenue (BRL)", mode="lines+markers", line=dict(color="#1f77b4", width=3)))
+        fig_sales.add_trace(go.Scatter(x=monthly_df["order_month"], y=monthly_df["revenue"], name=f"Revenue ({currency})", mode="lines+markers", line=dict(color="#1f77b4", width=3)))
         fig_sales.update_layout(
-            title="Monthly Revenue Trend & Order Volume",
-            yaxis=dict(title="Revenue (BRL)"),
+            title=f"Monthly Revenue Trend & Order Volume ({currency})",
+            yaxis=dict(title=f"Revenue ({currency})"),
             yaxis2=dict(title="Orders", overlaying="y", side="right"),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
         st.plotly_chart(fig_sales, width="stretch")
 
     s_col1, s_col2 = st.columns(2)
-    cat_rev = run_query(revenue_by_category_query(where_sql, limit=15), params)
+    cat_rev = convert_currency_df(run_query(revenue_by_category_query(where_sql, limit=15), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     with s_col1:
         if not cat_rev.empty:
             fig_cat = px.bar(
@@ -170,13 +202,13 @@ with tabs[1]:
                 y="category",
                 orientation="h",
                 color="avg_order_value",
-                title="Top 15 Categories by Revenue",
-                labels={"revenue": "Revenue (BRL)", "category": "", "avg_order_value": "AOV (BRL)"},
+                title=f"Top 15 Categories by Revenue ({currency})",
+                labels={"revenue": f"Revenue ({currency})", "category": "", "avg_order_value": f"AOV ({currency})"},
                 color_continuous_scale="Tealgrn",
             )
             st.plotly_chart(fig_cat, width="stretch")
 
-    state_sales = run_query(sales_by_location_query(where_sql), params)
+    state_sales = convert_currency_df(run_query(sales_by_location_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
     with s_col2:
         if not state_sales.empty:
             fig_state = px.bar(
@@ -184,14 +216,14 @@ with tabs[1]:
                 x="customer_state",
                 y="revenue",
                 color="avg_order_value",
-                title="Sales by Top 12 Customer States",
-                labels={"customer_state": "State", "revenue": "Revenue (BRL)", "avg_order_value": "AOV (BRL)"},
+                title=f"Sales by Top 12 Customer States ({currency})",
+                labels={"customer_state": "State", "revenue": f"Revenue ({currency})", "avg_order_value": f"AOV ({currency})"},
                 color_continuous_scale="Blues",
             )
             st.plotly_chart(fig_state, width="stretch")
 
-    st.markdown("#### Top-Selling Products")
-    top_prods = run_query(top_products_query(where_sql, limit=15), params)
+    st.markdown(f"#### Top-Selling Products ({currency})")
+    top_prods = convert_currency_df(run_query(top_products_query(where_sql, limit=15), params), ["product_revenue", "avg_unit_price"], currency, brl_to_inr_rate)
     st.dataframe(top_prods, width="stretch", hide_index=True)
 
 # ==============================================================================
@@ -200,9 +232,9 @@ with tabs[1]:
 with tabs[2]:
     st.subheader("3. Customer Analysis")
 
-    repeat_df = run_query(customer_repeat_summary_query(where_sql), params)
+    repeat_df = convert_currency_df(run_query(customer_repeat_summary_query(where_sql), params), ["total_revenue", "avg_customer_spending"], currency, brl_to_inr_rate)
     cust_loc = run_query(sales_by_location_query(where_sql), params)
-    cust_spend = run_query(customer_spending_distribution_query(where_sql), params)
+    cust_spend = convert_currency_df(run_query(customer_spending_distribution_query(where_sql), params), ["customer_spending"], currency, brl_to_inr_rate)
 
     c_col1, c_col2 = st.columns(2)
     with c_col1:
@@ -226,8 +258,8 @@ with tabs[2]:
                 y="avg_customer_spending",
                 color="customer_type",
                 text="customer_count",
-                title="Repeat vs. New Customers (Avg Spending & Customer Count)",
-                labels={"customer_type": "Segment", "avg_customer_spending": "Avg Spending (BRL)"},
+                title=f"Repeat vs. New Customers (Avg Spending in {currency} & Count)",
+                labels={"customer_type": "Segment", "avg_customer_spending": f"Avg Spending ({currency})"},
                 color_discrete_sequence=["#4c78a8", "#f58518"],
             )
             st.plotly_chart(fig_rep, width="stretch")
@@ -237,15 +269,15 @@ with tabs[2]:
         fig_hist = px.histogram(
             capped_spend,
             nbins=45,
-            title="Customer Spending Distribution (capped at 98th percentile)",
-            labels={"value": "Customer Spending (BRL)"},
+            title=f"Customer Spending Distribution ({currency}, capped at 98th percentile)",
+            labels={"value": f"Customer Spending ({currency})"},
             color_discrete_sequence=["#2a9d8f"],
         )
         fig_hist.update_layout(showlegend=False)
         st.plotly_chart(fig_hist, width="stretch")
 
-    st.markdown("#### Top Customers by Total Spending")
-    top_cust_df = run_query(top_customers_query(where_sql, limit=15), params)
+    st.markdown(f"#### Top Customers by Total Spending ({currency})")
+    top_cust_df = convert_currency_df(run_query(top_customers_query(where_sql, limit=15), params), ["total_spending", "avg_order_value"], currency, brl_to_inr_rate)
     st.dataframe(top_cust_df, width="stretch", hide_index=True)
 
 # ==============================================================================
@@ -256,8 +288,8 @@ with tabs[3]:
 
     min_seller_orders = st.slider("Minimum Orders per Seller", min_value=1, max_value=100, value=20, step=5)
     seller_params = {**params, "min_orders": min_seller_orders}
-    top_sellers = run_query(top_sellers_query(where_sql, min_orders=min_seller_orders, limit=20), seller_params)
-    cat_perf_df = run_query(category_performance_query(where_sql), params)
+    top_sellers = convert_currency_df(run_query(top_sellers_query(where_sql, min_orders=min_seller_orders, limit=20), seller_params), ["seller_revenue"], currency, brl_to_inr_rate)
+    cat_perf_df = convert_currency_df(run_query(category_performance_query(where_sql), params), ["revenue", "avg_order_value"], currency, brl_to_inr_rate)
 
     sp1, sp2 = st.columns(2)
     with sp1:
@@ -270,8 +302,8 @@ with tabs[3]:
                 y="seller_label",
                 orientation="h",
                 color="avg_seller_rating",
-                title="Top Sellers by Revenue & Rating",
-                labels={"seller_revenue": "Seller Revenue (BRL)", "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
+                title=f"Top Sellers by Revenue ({currency}) & Rating",
+                labels={"seller_revenue": f"Seller Revenue ({currency})", "seller_label": "Seller (State)", "avg_seller_rating": "Avg Rating"},
                 color_continuous_scale="RdYlGn",
                 range_color=[2.5, 5.0],
             )
@@ -286,13 +318,13 @@ with tabs[3]:
                 size="revenue",
                 hover_name="category",
                 color="avg_order_value",
-                title="Category Performance: Orders vs. Avg Rating (sized by Revenue)",
-                labels={"orders": "Order Count", "avg_review_score": "Avg Review Score", "avg_order_value": "AOV (BRL)"},
+                title=f"Category Performance: Orders vs. Avg Rating (sized by Revenue in {currency})",
+                labels={"orders": "Order Count", "avg_review_score": "Avg Review Score", "avg_order_value": f"AOV ({currency})"},
                 color_continuous_scale="Plasma",
             )
             st.plotly_chart(fig_cat_scatter, width="stretch")
 
-    st.markdown("#### Top Sellers Detail Table")
+    st.markdown(f"#### Top Sellers Detail Table ({currency})")
     st.dataframe(top_sellers, width="stretch", hide_index=True)
 
 # ==============================================================================
@@ -454,13 +486,13 @@ with tabs[5]:
     )
     render_insight_card(
         "2. Low Repeat Purchase Rate Represents a High-ROI Retention Opportunity",
-        "Only 3.12% of customers placed repeat orders, yet their average lifetime spend is 307.66 BRL vs. 160.28 BRL for one-time buyers.",
+        f"Only 3.12% of customers placed repeat orders, yet their average lifetime spend is {format_currency(307.66, currency, brl_to_inr_rate)} vs. {format_currency(160.28, currency, brl_to_inr_rate)} for one-time buyers.",
         "Post-purchase retention and loyalty loops are under-monetized compared to first-order acquisition.",
         "Targeted post-delivery loyalty offers for satisfied 4–5 star buyers can nearly double customer lifetime value.",
     )
     render_insight_card(
         "3. Category Basket Mix & Voucher Cancellation Risk",
-        "AOV varies significantly by category (F = 173.29, p < 0.0001; watches_gifts 232.17 BRL vs. electronics 81.34 BRL), while voucher transactions show a 1.99% cancellation rate vs. 0.46–0.58% for cards/boleto.",
+        f"AOV varies significantly by category (F = 173.29, p < 0.0001; watches_gifts {format_currency(232.17, currency, brl_to_inr_rate)} vs. electronics {format_currency(81.34, currency, brl_to_inr_rate)}), while voucher transactions show a 1.99% cancellation rate vs. 0.46–0.58% for cards/boleto.",
         "High-AOV categories benefit from installment financing, whereas voucher workflows carry elevated cancellation friction.",
         "Pairing installment promotions on high-ticket categories with checkout validation improvements on voucher orders improves net conversion.",
     )

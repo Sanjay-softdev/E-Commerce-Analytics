@@ -6,9 +6,38 @@ import streamlit as st
 from scipy import stats
 
 
-def format_brl(value: float) -> str:
-    """Format a monetary value in BRL."""
-    return f"R$ {value:,.2f}"
+DEFAULT_BRL_TO_INR = 16.0
+
+
+def currency_symbol(currency: str) -> str:
+    """Return currency symbol for BRL or INR."""
+    return "₹" if currency == "INR" else "R$"
+
+
+def convert_amount(value: float, currency: str = "BRL", rate: float = DEFAULT_BRL_TO_INR) -> float:
+    """Convert a BRL monetary amount into the active display currency."""
+    return float(value) * (rate if currency == "INR" else 1.0)
+
+
+def format_currency(value: float, currency: str = "BRL", rate: float = DEFAULT_BRL_TO_INR) -> str:
+    """Format a BRL monetary value in either BRL (R$) or INR (₹)."""
+    converted = convert_amount(value, currency=currency, rate=rate)
+    return f"{currency_symbol(currency)} {converted:,.2f}"
+
+
+def convert_currency_df(
+    df: pd.DataFrame,
+    cols: list[str],
+    currency: str = "BRL",
+    rate: float = DEFAULT_BRL_TO_INR,
+) -> pd.DataFrame:
+    """Return a copy of df with specified BRL monetary columns converted to the active currency."""
+    out = df.copy()
+    if currency == "INR":
+        for col in cols:
+            if col in out.columns:
+                out[col] = (pd.to_numeric(out[col], errors="coerce") * rate).round(2)
+    return out
 
 
 def format_int(value: float | int) -> str:
